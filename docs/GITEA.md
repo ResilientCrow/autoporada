@@ -55,7 +55,15 @@ it in its own `deploy/.env`.
    member's name. The token lives only there: never in a file, a commit or an
    issue. A token that expires stops the next publish with a login error; make
    a new one and replace the secret.
-4. **Who may download the images.** The packages of a public user or
+4. **The variable `REGISTRY_HOST`** (Settings → Actions → Variables): the
+   Gitea's public host name, as people type it in a browser, without `https://`.
+   A runner usually reaches the Gitea by an inner address
+   (`http://10.x.x.x:3000`), and without the variable the publish job would log
+   in there and fail with "server gave HTTP response to HTTPS client". When the
+   token belongs to somebody other than the repository's owner, the variable
+   `REGISTRY_OWNER` names the user or organisation the images are published
+   under (the token's owner, or an organisation they may write packages in).
+5. **Who may download the images.** The packages of a public user or
    organisation are public, and the school server pulls them without logging
    in. If they are private, log in once on the server, as the user who runs
    `docker compose`, with a token that has **package: Read**:

@@ -44,6 +44,9 @@ export default defineConfig({
           // Each test file gets its own database, cloned from a migrated template.
           globalSetup: ['test/integration/global-setup.ts'],
           fileParallelism: true,
+          // A shared CI runner clones the template database slowly when many files start at once.
+          hookTimeout: 120_000,
+          testTimeout: 30_000,
         },
       },
       {

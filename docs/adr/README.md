@@ -84,3 +84,4 @@ record that supersedes it.
 | [0076](0076-no-academic-degrees.md) | No academic degrees | Accepted; amends 0072 item 6 (degrees) |
 | [0077](0077-participants-from-a-spreadsheet.md) | Participants from a spreadsheet | Accepted; adds to 0060 and 0066 |
 | [0078](0078-images-from-the-school-gitea.md) | Images from the school's Gitea | Accepted; adds to 0008 |
+| [0079](0079-simple-install.md) | A simple install beside the hardened one | Accepted; adds to 0008 and 0078 |

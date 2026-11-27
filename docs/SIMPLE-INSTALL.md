@@ -1,0 +1,92 @@
+# Simple install
+
+One `compose.yaml`, one `.env`: a port, the Microsoft 365 details and the
+sender's e-mail address. No clone of the repository, no install script, no
+certificates. The trade-offs against the hardened install
+([DEPLOYMENT.md](DEPLOYMENT.md)) are in [ADR 0079](adr/0079-simple-install.md).
+
+You need a 64-bit x86 server with Docker and its compose plugin, a reverse
+proxy that serves HTTPS for the app's address, and a way out to
+`login.microsoftonline.com`, `graph.microsoft.com` and the Gitea.
+
+## 1. Microsoft 365 (once)
+
+In Entra, **App registrations → New registration**:
+
+| Field | Value |
+|---|---|
+| Name | `Autoporada` |
+| Supported account types | This organizational directory only |
+| Redirect URI | Platform **Web**: `https://<the app's address>/auth/callback` |
+
+Then:
+
+1. **Overview**: copy the *Directory (tenant) ID* and the *Application
+   (client) ID*.
+2. **Certificates & secrets → New client secret**: copy the *Value*. It
+   expires; put the date in a calendar (a new one goes into `.env`, then
+   `docker compose up -d`).
+3. **API permissions** (Microsoft Graph): delegated `openid`, `profile`,
+   `email`, `User.Read`. For people search (`DIRECTORY=graph`) add the
+   application permission `User.ReadBasic.All` and grant admin consent.
+4. **Mail**: the app sends from one shared mailbox. Either limit the
+   registration to that mailbox in Exchange ([ENTRA-SETUP.md](ENTRA-SETUP.md)
+   §3, recommended), or add the application permission `Mail.Send` with
+   admin consent, which covers every mailbox of the tenant.
+5. Find the *Object ID* of the person who will be the first headmaster
+   (**Users →** the person **→ Object ID**).
+
+## 2. The server
+
+```sh
+mkdir autoporada && cd autoporada
+# Put compose.yaml and .env.example from deploy/simple/ here, then:
+cp .env.example .env && chmod 600 .env
+```
+
+Fill in `.env`:
+
+| Key | What |
+|---|---|
+| `PORT` | The port the app listens on, plain HTTP |
+| `BIND` | Optional: the address the port is bound to. `127.0.0.1` by default (a proxy on the same server); for a proxy on another machine, this server's address on the network they share |
+| `APP_URL` | The address people open, `https://…`, no slash at the end |
+| `M365_TENANT_ID`, `M365_CLIENT_ID`, `M365_CLIENT_SECRET` | From step 1 |
+| `HEADMASTER_OID` | The Object ID from step 1.5; empty it after the first sign-in |
+| `MAIL_FROM` | The shared mailbox |
+| `IMAGE_PREFIX` | `<gitea host>/<owner>/`, as the Gitea's **Packages** page shows it |
+| `APP_VERSION` | Optional: a release such as `v0.9.0`; without it the newest |
+
+If the packages are not public, `docker login <gitea host>` first.
+
+```sh
+docker compose up -d
+docker compose ps        # web and worker turn healthy within a minute
+```
+
+The database passwords are made on the first start and kept in Docker
+volumes; nothing else is written to the server.
+
+## 3. The reverse proxy
+
+Point it at `http://<server>:PORT`. It must:
+
+- serve HTTPS at the address in `APP_URL`;
+- pass the `Host` header on unchanged;
+- set `X-Forwarded-For` itself, replacing whatever the client sent (the
+  rate limits key on its last entry);
+- allow request bodies up to 10 MB.
+
+Only the proxy may reach the port: the app believes whoever connects about
+the client's address. Never bind it to a public address.
+
+## Update, logs, backup
+
+```sh
+docker compose pull && docker compose up -d      # update
+docker compose logs -f web worker                # logs
+docker compose exec postgres pg_dump -U pgadmin -Fc autoporada > autoporada.dump
+```
+
+`docker compose down` keeps the data; `docker compose down -v` deletes the
+database and its passwords.
