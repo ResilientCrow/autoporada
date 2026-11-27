@@ -175,6 +175,22 @@ describe('loadConfig', () => {
     ]);
   });
 
+  it('takes a client secret in production only when the simple install asks for it (ADR 0079)', () => {
+    const env = {
+      ...PROD_ENV,
+      OIDC_CLIENT_KEY_FILE: undefined,
+      OIDC_CLIENT_CERT_FILE: undefined,
+      OIDC_CLIENT_CERT_THUMBPRINT: undefined,
+      OIDC_CLIENT_SECRET: 'from-entra',
+    };
+    expect(problemsOf(() => loadConfig(env, noFiles))).toEqual([
+      'OIDC_CLIENT_SECRET: is not allowed in production; use the certificate',
+      'OIDC_CLIENT_KEY: certificate credential is required in production',
+    ]);
+    const config = loadConfig({ ...env, OIDC_CLIENT_SECRET_IN_PRODUCTION: 'allow' }, noFiles);
+    expect(config.oidc.credential).toEqual({ kind: 'secret', secret: 'from-entra' });
+  });
+
   it('never echoes secret values in error messages', () => {
     const env = { ...DEV_ENV, OIDC_CLIENT_SECRET: 'hunter2', DATABASE_URL: 'mysql://hunter2' };
     const problems = problemsOf(() => loadConfig(env, noFiles));

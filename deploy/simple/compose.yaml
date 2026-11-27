@@ -1,0 +1,247 @@
+# The simple install (ADR 0079, docs/SIMPLE-INSTALL.md): this one file and a .env beside it.
+#   docker compose up -d      first start and every update (pulls what is missing)
+#   docker compose pull       fetch a newer release before `up -d`
+# The app listens on PORT in plain HTTP; the school's reverse proxy gives it HTTPS at APP_URL.
+# Nothing else is needed on the server: the database passwords are made on the first start and
+# kept in Docker volumes. For the hardened install with certificates, see deploy/compose.yaml.
+name: autoporada
+
+x-defaults: &defaults
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+x-app-env: &app-env
+  APP_ENV: production
+  APP_ORIGIN: ${APP_URL:?set APP_URL in .env}
+  OIDC_ISSUER: https://login.microsoftonline.com/${M365_TENANT_ID:?set M365_TENANT_ID in .env}/v2.0
+  OIDC_TENANT_ID: ${M365_TENANT_ID:?set M365_TENANT_ID in .env}
+  OIDC_CLIENT_ID: ${M365_CLIENT_ID:?set M365_CLIENT_ID in .env}
+  OIDC_CLIENT_SECRET: ${M365_CLIENT_SECRET:?set M365_CLIENT_SECRET in .env}
+  OIDC_CLIENT_SECRET_IN_PRODUCTION: allow
+  MAIL_TRANSPORT: graph
+  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
+  GOTENBERG_URL: http://gotenberg:3000
+
+x-gotenberg: &gotenberg
+  <<: *defaults
+  image: ${IMAGE_PREFIX:?set IMAGE_PREFIX in .env}autoporada-gotenberg:${APP_VERSION:-latest}
+  user: '1001:1001'
+  tmpfs: ['/tmp:size=256m', '/home/gotenberg:uid=1001,gid=1001,size=64m']
+  healthcheck:
+    test: ['CMD', 'curl', '--fail', '--silent', 'http://127.0.0.1:3000/health']
+    interval: 15s
+    timeout: 5s
+    retries: 4
+    start_period: 20s
+
+services:
+  # Runs at every start and exits: makes the database passwords that are missing and hands
+  # Postgres its first-start script.
+  init:
+    image: postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    restart: 'no'
+    user: '0:0'
+    network_mode: none
+    entrypoint: ['sh', '-euc']
+    command:
+      - |
+        umask 077
+        for name in pg_superuser_password pg_owner_password pg_web_password pg_worker_password; do
+          [ -s "/out/pg/$$name" ] || head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "/out/pg/$$name"
+        done
+        url() { printf 'postgres://%s:%s@postgres:5432/autoporada\n' "$$1" "$$(cat "/out/pg/$$2")"; }
+        url autoporada_owner pg_owner_password > /out/owner/database_url
+        url autoporada_web pg_web_password > /out/web/database_url
+        url autoporada_worker pg_worker_password > /out/worker/database_url
+        cp /roles.sh /out/initdb/10-roles.sh
+        chmod 0555 /out/initdb/10-roles.sh
+        chown -R 999:999 /out/pg
+        chown -R 65532:65532 /out/owner /out/web /out/worker
+    configs:
+      - source: roles
+        target: /roles.sh
+    volumes:
+      - initdb:/out/initdb
+      - secrets-pg:/out/pg
+      - secrets-owner:/out/owner
+      - secrets-web:/out/web
+      - secrets-worker:/out/worker
+
+  postgres:
+    <<: *defaults
+    image: postgres:18.6@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    user: '999:999'
+    shm_size: 256m
+    environment:
+      POSTGRES_USER: pgadmin
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser_password
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - initdb:/docker-entrypoint-initdb.d:ro
+      - secrets-pg:/run/secrets:ro
+    tmpfs: ['/var/run/postgresql:uid=999,gid=999', '/tmp']
+    networks: [data]
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'pgadmin', '-d', 'autoporada']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    depends_on: { init: { condition: service_completed_successfully } }
+
+  # Runs at every start and exits: brings the database structure up to date.
+  migrate:
+    <<: *defaults
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX in .env}autoporada-tools:${APP_VERSION:-latest}
+    restart: 'no'
+    user: '65532:65532'
+    command: ['migrate']
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+      HOME: /tmp
+    volumes: ['secrets-owner:/run/secrets:ro']
+    tmpfs: ['/tmp']
+    networks: [data]
+    depends_on: { postgres: { condition: service_healthy } }
+
+  web:
+    <<: *defaults
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX in .env}autoporada-web:${APP_VERSION:-latest}
+    user: '65532:65532'
+    init: true
+    # Only this machine reaches the port unless BIND widens it: the app trusts whoever connects
+    # to name the client address (X-Forwarded-For), so only the reverse proxy may.
+    ports: ['${BIND:-127.0.0.1}:${PORT:-8080}:3000']
+    environment:
+      <<: *app-env
+      DATABASE_URL_FILE: /run/secrets/database_url
+      BOOTSTRAP_HEADMASTER_OID: ${HEADMASTER_OID:-}
+      DIRECTORY: ${DIRECTORY:-off}
+      GOTENBERG_IMPORT_URL: http://gotenberg-import:3000
+    volumes: ['secrets-web:/run/secrets:ro']
+    tmpfs: ['/tmp:size=64m', '/app/.next/cache']
+    networks: [default, data, import]
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  # Sends the e-mails, runs the reminders and makes the PDFs. One replica only.
+  worker:
+    <<: *defaults
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX in .env}autoporada-worker:${APP_VERSION:-latest}
+    user: '65532:65532'
+    init: true
+    stop_grace_period: 50s
+    environment:
+      <<: *app-env
+      DATABASE_URL_FILE: /run/secrets/database_url
+    volumes: ['secrets-worker:/run/secrets:ro']
+    tmpfs: ['/tmp:size=8m']
+    networks: [default, data, render]
+    healthcheck:
+      test:
+        - CMD
+        - /nodejs/bin/node
+        - -e
+        - "process.exit(Date.now() - require('fs').statSync('/tmp/worker.alive').mtimeMs < 60000 ? 0 : 1)"
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    depends_on: { migrate: { condition: service_completed_successfully } }
+
+  # DOCX to PDF for the worker. No way out: a document never leaves the server.
+  gotenberg:
+    <<: *gotenberg
+    command:
+      - gotenberg
+      - --chromium-auto-start=false
+      - --chromium-disable-routes
+      - --pdfengines-disable-routes
+      - --webhook-disable
+      - --api-disable-download-from
+      - --api-timeout=60s
+    networks: [render]
+
+  # An annex's old .doc to PDF for the web, kept apart from the poradas.
+  gotenberg-import:
+    <<: *gotenberg
+    command:
+      - gotenberg
+      - --chromium-auto-start=false
+      - --chromium-disable-routes
+      - --pdfengines-disable-routes
+      - --webhook-disable
+      - --api-disable-download-from
+      - --libreoffice-deny-private-ips
+      - --libreoffice-deny-public-ips
+      - --libreoffice-restart-after=1
+      - --libreoffice-max-queue-size=2
+      - --api-timeout=30s
+      - --api-body-limit=11MB
+    mem_limit: 1g
+    pids_limit: 200
+    cpus: 1
+    networks: [import]
+
+networks:
+  # default: the way out to Microsoft (sign-in, e-mail). The rest have none.
+  data: { internal: true }
+  render: { internal: true }
+  import: { internal: true }
+
+volumes:
+  pgdata: {}
+  initdb: {}
+  secrets-pg: {}
+  secrets-owner: {}
+  secrets-web: {}
+  secrets-worker: {}
+
+# The same script as deploy/postgres/initdb/10-roles.sh (a test keeps them equal); it runs once,
+# on the first start of an empty database.
+configs:
+  roles:
+    content: |
+      #!/bin/sh
+      # Runs once, on the first start of an empty data volume, as pgadmin
+      # (ADR 0010). Creates the schema owner, the application database and the
+      # login roles of the web and worker processes. psql reads the passwords from the secret
+      # files itself, so the shell never puts one into SQL or onto a command line.
+      set -eu
+
+      psql --no-psqlrc --set ON_ERROR_STOP=1 --username "$$POSTGRES_USER" --dbname postgres <<'SQL'
+      \set owner_password `cat /run/secrets/pg_owner_password`
+      \set web_password `cat /run/secrets/pg_web_password`
+      \set worker_password `cat /run/secrets/pg_worker_password`
+
+      CREATE ROLE autoporada_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+        PASSWORD :'owner_password';
+      -- The owner of the database owns its public schema too (pg_database_owner).
+      CREATE DATABASE autoporada OWNER autoporada_owner;
+
+      -- The group roles of drizzle/0000_roles and 0008_job_roles, made here
+      -- because the owner cannot create roles.
+      CREATE ROLE autoporada_app NOLOGIN;
+      CREATE ROLE autoporada_backup NOLOGIN;
+      CREATE ROLE autoporada_jobs NOLOGIN;
+      CREATE ROLE autoporada_web LOGIN PASSWORD :'web_password' IN ROLE autoporada_app;
+      -- The worker belongs to the jobs group only: no grant of the app role (ADR 0015).
+      CREATE ROLE autoporada_worker LOGIN PASSWORD :'worker_password' IN ROLE autoporada_jobs;
+
+      REVOKE ALL ON DATABASE autoporada FROM PUBLIC;
+      GRANT CONNECT ON DATABASE autoporada TO autoporada_app, autoporada_backup, autoporada_jobs;
+      SQL

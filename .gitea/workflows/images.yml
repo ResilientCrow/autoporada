@@ -1,7 +1,8 @@
 # Publishes the four images of the production stack to this Gitea's container registry when a
 # release tag (v0.9.0, …) is pushed (docs/GITEA.md, ADR 0078). The school server then pulls them
 # instead of building them (deploy/.env IMAGE_PREFIX). Nothing here names the Gitea: the host and
-# the owner come from the run itself, and the login token is the repository secret REGISTRY_TOKEN.
+# the owner come from the run or from the variables REGISTRY_HOST and REGISTRY_OWNER, and the login
+# token is the repository secret REGISTRY_TOKEN.
 name: Images
 
 on:
@@ -13,54 +14,71 @@ jobs:
     name: Build and publish the images
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - name: Where the images go
         id: where
         run: |
           [ -n "$REGISTRY_TOKEN" ] || { echo '::error::Set the repository secret REGISTRY_TOKEN (docs/GITEA.md)'; exit 1; }
-          host="${GITHUB_SERVER_URL#*://}"
+          # A runner often reaches the Gitea by an inner address (http://10.x.x.x:3000), which is
+          # neither the registry's name nor HTTPS: the variable REGISTRY_HOST names the public host.
+          host="${REGISTRY_HOST:-${GITHUB_SERVER_URL#*://}}"
           host="${host%%/*}"
-          owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          owner=$(printf '%s' "${REGISTRY_OWNER:-$GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')
           echo "host=$host" >> "$GITHUB_OUTPUT"
           echo "prefix=$host/$owner/" >> "$GITHUB_OUTPUT"
           echo "Publishing to $host/$owner/ as $GITHUB_REF_NAME"
         env:
           REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+          REGISTRY_HOST: ${{ vars.REGISTRY_HOST }}
+          # Packages belong to a user or an organisation; set it when the token's owner is not the repository's.
+          REGISTRY_OWNER: ${{ vars.REGISTRY_OWNER }}
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ steps.where.outputs.host }}
           # The account that owns the token; the repository owner unless the variable says otherwise.
           username: ${{ vars.REGISTRY_USER || github.repository_owner }}
           password: ${{ secrets.REGISTRY_TOKEN }}
       # The school server is 64-bit x86 (docs/DEPLOYMENT.md, "Before you start").
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: docker/app/Dockerfile
           target: web
           platforms: linux/amd64
           push: true
-          tags: ${{ steps.where.outputs.prefix }}autoporada-web:${{ github.ref_name }}
-      - uses: docker/build-push-action@v6
+          # `latest` is what the simple install pulls when it names no release (ADR 0079).
+          tags: |
+            ${{ steps.where.outputs.prefix }}autoporada-web:${{ github.ref_name }}
+            ${{ steps.where.outputs.prefix }}autoporada-web:latest
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: docker/app/Dockerfile
           target: worker
           platforms: linux/amd64
           push: true
-          tags: ${{ steps.where.outputs.prefix }}autoporada-worker:${{ github.ref_name }}
-      - uses: docker/build-push-action@v6
+          # `latest` is what the simple install pulls when it names no release (ADR 0079).
+          tags: |
+            ${{ steps.where.outputs.prefix }}autoporada-worker:${{ github.ref_name }}
+            ${{ steps.where.outputs.prefix }}autoporada-worker:latest
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: docker/app/Dockerfile
           target: tools
           platforms: linux/amd64
           push: true
-          tags: ${{ steps.where.outputs.prefix }}autoporada-tools:${{ github.ref_name }}
-      - uses: docker/build-push-action@v6
+          # `latest` is what the simple install pulls when it names no release (ADR 0079).
+          tags: |
+            ${{ steps.where.outputs.prefix }}autoporada-tools:${{ github.ref_name }}
+            ${{ steps.where.outputs.prefix }}autoporada-tools:latest
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: docker/gotenberg
           platforms: linux/amd64
           push: true
-          tags: ${{ steps.where.outputs.prefix }}autoporada-gotenberg:${{ github.ref_name }}
+          # `latest` is what the simple install pulls when it names no release (ADR 0079).
+          tags: |
+            ${{ steps.where.outputs.prefix }}autoporada-gotenberg:${{ github.ref_name }}
+            ${{ steps.where.outputs.prefix }}autoporada-gotenberg:latest

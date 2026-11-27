@@ -12,6 +12,8 @@ import { adminUrl, databaseUrl, recreateFromTemplate } from '../../support/templ
 
 const database = setupTestDatabase();
 const SLOW = 30_000;
+/** The test that waits for a template clone: a shared CI runner clones slowly under load. */
+const CLONE = 120_000;
 /** Pauses short enough for a test: the real ones are 1 s doubling to 30 s. */
 const QUICK = { initialMs: 20, maxMs: 80 };
 const payload = { template: 'access.approved', recipientId: 'r1', subjectId: 's1' } as const;
@@ -315,7 +317,7 @@ describe('start', () => {
         await admin.end();
       }
     },
-    SLOW,
+    CLONE,
   );
 
   it(

@@ -37,6 +37,8 @@ const shape = z.object({
   OIDC_TENANT_ID: z.guid(),
   OIDC_CLIENT_ID: z.string().min(1),
   OIDC_CLIENT_SECRET: z.string().min(1).optional(),
+  /** The simple install (ADR 0079): the only way a client secret is taken in production. */
+  OIDC_CLIENT_SECRET_IN_PRODUCTION: z.literal('allow').optional(),
   OIDC_CLIENT_KEY: z.string().includes('PRIVATE KEY').optional(),
   /** The certificate uploaded to Entra; the private key above signs the client assertion. */
   OIDC_CLIENT_CERT: z.string().includes('BEGIN CERTIFICATE').optional(),
@@ -104,10 +106,12 @@ export const rawConfigSchema = shape.superRefine((c, ctx) => {
   if (!c.GRAPH_BASE_URL.startsWith('https://graph.microsoft.com/')) {
     problem('GRAPH_BASE_URL', 'must be https://graph.microsoft.com in production');
   }
-  if (c.OIDC_CLIENT_SECRET) {
-    problem('OIDC_CLIENT_SECRET', 'is not allowed in production; use the certificate');
+  if (c.OIDC_CLIENT_SECRET_IN_PRODUCTION !== 'allow') {
+    if (c.OIDC_CLIENT_SECRET) {
+      problem('OIDC_CLIENT_SECRET', 'is not allowed in production; use the certificate');
+    }
+    if (!hasCert) problem('OIDC_CLIENT_KEY', 'certificate credential is required in production');
   }
-  if (!hasCert) problem('OIDC_CLIENT_KEY', 'certificate credential is required in production');
   if (c.MAIL_TRANSPORT !== 'graph') problem('MAIL_TRANSPORT', 'must be graph in production');
   if (c.DIRECTORY === 'dev') problem('DIRECTORY', 'dev is not allowed in production');
   if (c.DIRECTORY_DEV_PATH) problem('DIRECTORY_DEV_PATH', 'is not allowed in production');
