@@ -73,6 +73,10 @@ jobs:
           tags: |
             ${{ steps.where.outputs.prefix }}autoporada-tools:${{ github.ref_name }}
             ${{ steps.where.outputs.prefix }}autoporada-tools:latest
+      # The shared runner has a small disk (about 10 GB): drop this job's own build cache before the
+      # next build needs the room. It touches only the builder this job created.
+      - name: Free this job's build cache
+        run: docker buildx prune --all --force
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: docker/gotenberg
@@ -82,6 +86,10 @@ jobs:
           tags: |
             ${{ steps.where.outputs.prefix }}autoporada-gotenberg:${{ github.ref_name }}
             ${{ steps.where.outputs.prefix }}autoporada-gotenberg:latest
+      # The shared runner has a small disk (about 10 GB): drop this job's own build cache before the
+      # next build needs the room. It touches only the builder this job created.
+      - name: Free this job's build cache
+        run: docker buildx prune --all --force
       # The proof that a release is installable: the simple install (docs/SIMPLE-INSTALL.md) pulls
       # what was just published and must come up healthy. The values are placeholders; nothing here
       # reaches Microsoft. Named volumes only, so it runs on the host's Docker like the rest.
