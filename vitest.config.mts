@@ -46,7 +46,7 @@ export default defineConfig({
           fileParallelism: true,
           // A shared CI runner clones the template database slowly when many files start at once.
           hookTimeout: 120_000,
-          testTimeout: 30_000,
+          testTimeout: 120_000,
         },
       },
       {

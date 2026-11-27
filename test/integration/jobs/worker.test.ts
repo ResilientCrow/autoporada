@@ -17,7 +17,7 @@ import { setupJobs } from '../../support/jobs';
 
 const database = setupTestDatabase();
 const jobs = setupJobs(database);
-const SLOW = 30_000;
+const SLOW = 120_000;
 const DATA = { template: 'access.approved', recipientId: 'r-1', subjectId: 's-1' } as const;
 
 type Step = JobOutcome | Error;

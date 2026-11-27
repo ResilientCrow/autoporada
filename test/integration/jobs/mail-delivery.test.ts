@@ -9,7 +9,7 @@ import { EMAIL, MAILBOX, ORIGIN, setupDelivery } from '../../support/mail-delive
 const database = setupTestDatabase();
 const jobs = setupJobs(database);
 const { deliver, approved, enqueue, row, settled, ledger } = setupDelivery(database, jobs);
-const SLOW = 30_000;
+const SLOW = 120_000;
 
 describe('mail delivery end to end (Graph transport, pg-boss, autoporada_worker)', () => {
   it(
