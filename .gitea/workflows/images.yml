@@ -73,6 +73,10 @@ jobs:
           tags: |
             ${{ steps.where.outputs.prefix }}autoporada-tools:${{ github.ref_name }}
             ${{ steps.where.outputs.prefix }}autoporada-tools:latest
+      # The shared runner has a small disk (about 10 GB): drop this job's own build cache before the
+      # next build needs the room. It touches only the builder this job created.
+      - name: Free this job's build cache
+        run: docker buildx prune --all --force
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: docker/gotenberg
@@ -82,3 +86,42 @@ jobs:
           tags: |
             ${{ steps.where.outputs.prefix }}autoporada-gotenberg:${{ github.ref_name }}
             ${{ steps.where.outputs.prefix }}autoporada-gotenberg:latest
+      # The shared runner has a small disk (about 10 GB): drop this job's own build cache before the
+      # next build needs the room. It touches only the builder this job created.
+      - name: Free this job's build cache
+        run: docker buildx prune --all --force
+      # The proof that a release is installable: the simple install (docs/SIMPLE-INSTALL.md) pulls
+      # what was just published and must come up healthy. The values are placeholders; nothing here
+      # reaches Microsoft. Named volumes only, so it runs on the host's Docker like the rest.
+      - name: Start the simple install from the published images
+        env:
+          COMPOSE_PROJECT_NAME: autoporada-smoke-${{ github.run_id }}
+          IMAGE_PREFIX: ${{ steps.where.outputs.prefix }}
+          APP_VERSION: ${{ github.ref_name }}
+          PORT: '38080'
+          APP_URL: https://autoporada.example
+          M365_TENANT_ID: 00000000-0000-4000-8000-000000000001
+          M365_CLIENT_ID: smoke
+          M365_CLIENT_SECRET: smoke
+          MAIL_FROM: autoporada@example.org
+        run: |
+          compose="docker compose -f deploy/simple/compose.yaml"
+          $compose pull --quiet
+          if ! $compose up -d --wait --wait-timeout 300; then
+            $compose ps -a
+            $compose logs --no-color --tail 40
+            exit 1
+          fi
+          $compose ps -a
+      - name: Remove the simple install
+        if: always()
+        env:
+          COMPOSE_PROJECT_NAME: autoporada-smoke-${{ github.run_id }}
+          IMAGE_PREFIX: ${{ steps.where.outputs.prefix }}
+          APP_VERSION: ${{ github.ref_name }}
+          APP_URL: https://autoporada.example
+          M365_TENANT_ID: 00000000-0000-4000-8000-000000000001
+          M365_CLIENT_ID: smoke
+          M365_CLIENT_SECRET: smoke
+          MAIL_FROM: autoporada@example.org
+        run: docker compose -f deploy/simple/compose.yaml down --volumes --timeout 20
