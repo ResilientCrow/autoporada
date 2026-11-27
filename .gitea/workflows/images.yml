@@ -124,4 +124,7 @@ jobs:
           M365_CLIENT_ID: smoke
           M365_CLIENT_SECRET: smoke
           MAIL_FROM: autoporada@example.org
-        run: docker compose -f deploy/simple/compose.yaml down --volumes --timeout 20
+        # The runner's disk is small: also drop the images this check pulled (only this project's).
+        run: |
+          docker compose -f deploy/simple/compose.yaml down --volumes --timeout 20
+          for i in web worker tools gotenberg; do docker rmi "${IMAGE_PREFIX}autoporada-$i:${APP_VERSION}" || true; done
