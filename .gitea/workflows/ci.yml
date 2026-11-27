@@ -63,7 +63,9 @@ jobs:
             for _ in $(seq 1 60); do (exec 3<>"/dev/tcp/$target") 2>/dev/null && break; sleep 1; done
             (exec 3<>"/dev/tcp/$target") 2>/dev/null || { echo "::error::$target does not answer"; exit 1; }
           done
-      - run: pnpm test:integration
+      # The runner is shared: one process per core of the host starves them all (tests ran 20x
+      # slower and teardowns timed out). Four at a time finish sooner.
+      - run: pnpm test:integration --maxWorkers=4
       - run: pnpm test:golden
 
   deploy:

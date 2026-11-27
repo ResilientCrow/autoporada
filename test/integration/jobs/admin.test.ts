@@ -9,7 +9,7 @@ import { adminUrl, databaseUrl } from '../../support/template-db';
 
 const database = setupTestDatabase();
 const jobs = setupJobs(database);
-const SLOW = 30_000;
+const SLOW = 120_000;
 const DATA = { template: 'access.approved', recipientId: 'r-1', subjectId: 's-1' } as const;
 
 /** The CLI's way in: pg-boss as the schema owner, opened and closed around one command. */

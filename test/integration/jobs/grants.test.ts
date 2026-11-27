@@ -9,7 +9,7 @@ import { setupTestDatabase } from '../../support/database';
 import { databaseUrl } from '../../support/template-db';
 
 const database = setupTestDatabase();
-const SLOW = 30_000;
+const SLOW = 120_000;
 const DENIED = '42501';
 
 /** Lines pino wrote at warn or above, to prove a started instance reports nothing. */

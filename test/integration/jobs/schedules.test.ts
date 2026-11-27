@@ -8,7 +8,7 @@ import { setupJobs } from '../../support/jobs';
 
 const database = setupTestDatabase();
 const jobs = setupJobs(database);
-const SLOW = 30_000;
+const SLOW = 120_000;
 
 const prune: ScheduledJob = {
   job: 'mail.prune',
