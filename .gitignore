@@ -1,5 +1,7 @@
-# claude
+# claude and local agent tools
 .claude/
+.remember/
+.serena/
 
 # dependencies
 node_modules/
