@@ -52,7 +52,7 @@
     "eslint-config-next": "16.4.6",
     "eslint-config-prettier": "^10.1.8",
     "fast-check": "4.10.2",
-    "fast-xml-parser": "^5.11.2",
+    "fast-xml-parser": "^5.12.1",
     "happy-dom": "21.0.4",
     "jose": "6.2.12",
     "knip": "^6.41.0",
