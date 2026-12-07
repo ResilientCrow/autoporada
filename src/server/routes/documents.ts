@@ -55,9 +55,11 @@ async function download(request: Request, ctx: RouteContext): Promise<Response> 
   // Next answers HEAD with GET; a HEAD sends no file, so it must not audit a download.
   if (request.method !== 'GET')
     return new Response(null, { status: 405, headers: { Allow: 'GET' } });
-  // The session cookie is SameSite=Lax: a link on another site would download, and audit, in the
-  // reader's name (ADR 0039). The return from the sign-in also comes cross-site, hence a redirect.
-  if (request.headers.get('sec-fetch-site') === 'cross-site') return see(ARCHIVE);
+  // The session cookie is SameSite=Lax: a link on another site, or on another host of the school's
+  // domain, would download, and audit, in the reader's name (ADR 0039, 0080). The return from the
+  // sign-in also comes cross-site, hence a redirect. No header (an old browser) is still served.
+  const site = request.headers.get('sec-fetch-site');
+  if (site === 'cross-site' || site === 'same-site') return see(ARCHIVE);
   const { datum, format } = await ctx.params;
   if (typeof datum !== 'string' || !isFormat(format)) return archiveWith('not-found');
   const result = await ctx.run(downloadDocument, { monday: datum, format });
