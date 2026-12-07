@@ -111,6 +111,24 @@ describe('POST /api/arch/run arch.annexes', () => {
     expect(saved.saveAnnexes).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['no annex id', { title: 'Příloha', parts: [] }],
+    ['a long annex id', { id: 'a'.repeat(65), title: 'Příloha', parts: [] }],
+    [
+      'markup in a part id',
+      { id: 'a-1', title: 'Příloha', parts: [{ id: '<b>', kind: 'table', rows: [] }] },
+    ],
+  ])('refuses %s and saves nothing', async (_case, annex) => {
+    saved.saveAnnexes.mockClear();
+    const post = setup(world.as(await world.seed.user({ role: 'headmaster' })));
+    const body = JSON.stringify({
+      name: 'arch.annexes',
+      input: { monday: MONDAY, annexes: [annex], expectedVersion: 0 },
+    });
+    expect((await post(body.length, body)).status).toBe(400);
+    expect(saved.saveAnnexes).not.toHaveBeenCalled();
+  });
+
   it('refuses a save that names no version it read, so a stale tab cannot overwrite', async () => {
     saved.saveAnnexes.mockClear();
     const post = setup(world.as(await world.seed.user({ role: 'headmaster' })));

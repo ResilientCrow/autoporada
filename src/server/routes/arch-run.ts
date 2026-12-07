@@ -97,6 +97,22 @@ export const archRunSpec: RouteSpec = {
 
 const annexImage = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
 
+/** An annex or part id as the client makes it (`annex-3`, `part-…-0`): short and plain. */
+const clientId = /^[A-Za-z0-9_-]{1,64}$/;
+const idsValid = (annexes: unknown[]): boolean =>
+  annexes.every((annex) => {
+    const { id, parts } = (annex ?? {}) as { id?: unknown; parts?: unknown };
+    return (
+      typeof id === 'string' &&
+      clientId.test(id) &&
+      (!Array.isArray(parts) ||
+        parts.every((part: unknown) => {
+          const pid = (part as { id?: unknown } | null)?.id;
+          return typeof pid === 'string' && clientId.test(pid);
+        }))
+    );
+  });
+
 /** The ids the client keys its annexes and parts by; the snapshot keeps the content only. */
 const withoutIds = (annexes: unknown[]): unknown[] =>
   annexes.map((annex) => {
@@ -126,7 +142,7 @@ async function saveAnnexes(actor: Parameters<typeof can>[0], input: unknown): Pr
     annexes?: unknown;
     expectedVersion?: unknown;
   };
-  const list = Array.isArray(annexes) ? annexes : null;
+  const list = Array.isArray(annexes) && idsValid(annexes) ? annexes : null;
   const parsed = list ? z.array(issueAnnexSchema).safeParse(withoutIds(list)) : null;
   if (
     typeof monday !== 'string' ||
