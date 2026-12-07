@@ -83,10 +83,10 @@ Point it at `http://<server>:PORT`. It must:
 - pass the `Host` header on unchanged;
 - set `X-Forwarded-For` itself, replacing whatever the client sent (the
   rate limits key on its last entry);
-- allow request bodies up to 10 MB, and give up on a body that arrives
-  slower than a few seconds per megabyte;
+- allow request bodies up to 10 MB, and give up on a body still arriving
+  after 60 seconds (the hardened install's Caddy: `read_body 60s`);
 - send `Strict-Transport-Security` (the hardened install's Caddy sends
-  `max-age=31536000`).
+  `max-age=86400` unless `HSTS_MAX_AGE` raises it).
 
 Only the proxy may reach the port: the app believes whoever connects about
 the client's address. Never bind it to a public address.
