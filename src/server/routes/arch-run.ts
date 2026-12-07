@@ -16,7 +16,7 @@ import { json, rateLimited } from './arch-http';
 import { retypeRequest } from './arch-retype';
 import { archState } from './arch-state';
 
-type UserLimitName = 'autosave' | 'submission' | 'admin';
+type UserLimitName = 'autosave' | 'submission' | 'admin' | 'accessRequest';
 
 export const AUTOSAVE = new Set(['points.save', 'future.save']);
 export const SUBMISSION = new Set([
@@ -31,12 +31,18 @@ export const SUBMISSION = new Set([
   'future.retractCancel',
   'future.withdraw',
   'future.startReport',
-  'access.request',
   'access.cancel',
   'users.setAddress',
 ]);
+/** ADR 0014 item 10: a request for access has its own limit, 3 a day. */
 export const limitOf = (name: string): UserLimitName =>
-  AUTOSAVE.has(name) ? 'autosave' : SUBMISSION.has(name) ? 'submission' : 'admin';
+  name === 'access.request'
+    ? 'accessRequest'
+    : AUTOSAVE.has(name)
+      ? 'autosave'
+      : SUBMISSION.has(name)
+        ? 'submission'
+        : 'admin';
 
 /** The headmaster's annexes with pictures: the 3.5 MB annex cap and their ids; Caddy's `@run` matches it. */
 export const MAX_BODY_BYTES = 4_000_000;

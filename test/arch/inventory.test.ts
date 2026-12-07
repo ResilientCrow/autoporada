@@ -60,7 +60,6 @@ describe('inventory of entry points', () => {
     expect([...AUTOSAVE].sort(), msg('autosave')).toEqual(['future.save', 'points.save']);
     expect([...SUBMISSION].sort(), msg('submission')).toEqual([
       'access.cancel',
-      'access.request',
       'future.create',
       'future.requestCancel',
       'future.retract',
@@ -81,7 +80,7 @@ describe('inventory of entry points', () => {
     expect(limitOf('points.save')).toBe('autosave');
     expect(limitOf('future.save')).toBe('autosave');
     expect(limitOf('points.submit')).toBe('submission');
-    expect(limitOf('access.request')).toBe('submission');
+    expect(limitOf('access.request')).toBe('accessRequest');
     expect(limitOf('users.setAddress')).toBe('submission');
     expect(limitOf('points.decide')).toBe('admin');
     expect(limitOf('users.setFunctions')).toBe('admin');
