@@ -86,3 +86,4 @@ record that supersedes it.
 | [0078](0078-images-from-the-school-gitea.md) | Images from the school's Gitea | Accepted; adds to 0008 |
 | [0079](0079-simple-install.md) | A simple install beside the hardened one | Accepted; adds to 0008 and 0078 |
 | [0080](0080-a-download-starts-on-the-apps-own-host.md) | A download starts on the app's own host | Accepted; amends 0039 item 5 |
+| [0081](0081-sign-in-limits-a-shared-address-cannot-fill.md) | Sign-in limits a shared address cannot fill | Accepted; amends plan §4 (`/auth/*` limit) |

@@ -42,12 +42,19 @@ describe('inventory of entry points', () => {
     }
   });
 
-  it('limits sign-in routes by address, and signs in for the api', async () => {
+  it('limits sign-in routes as ADR 0081 says, and signs in for the api', async () => {
+    // Start and sign-out by address; the return from Entra per sign-in; the step-up per person.
+    const authLimit = (file: string) =>
+      file.startsWith('src/app/auth/callback/')
+        ? 'authCallback'
+        : file.startsWith('src/app/auth/step-up/')
+          ? 'authStepUp'
+          : 'auth';
     for (const file of ROUTE_FILES) {
       for (const value of Object.values(await exportsOf(file))) {
         const info = wrappedInfo(value);
         if (info?.kind !== 'route') continue;
-        if (file.startsWith('src/app/auth/')) expect(info.rateLimit, file).toBe('auth');
+        if (file.startsWith('src/app/auth/')) expect(info.rateLimit, file).toBe(authLimit(file));
         // The browser's own fetches (the people search, the Arch state and run) are never public.
         if (file.startsWith('src/app/api/')) expect(info.access, file).toBe('session');
       }
