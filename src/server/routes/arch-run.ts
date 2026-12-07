@@ -80,7 +80,7 @@ export const archRunSpec: RouteSpec = {
     } | null;
     const name = typeof body?.name === 'string' ? body.name : '';
     if (name === 'arch.annexes') return saveAnnexes(principal.actor, body?.input);
-    if (name === 'arch.retype') return retype(principal.actor.id, body?.input);
+    if (name === 'arch.retype') return retype(principal.actor, body?.input);
     const useCase = [...c.useCases].find((u) => u.name === name && u.principal === 'user');
     if (!useCase) return json({ ok: false, error: { code: 'not-found' } }, 404);
     const token = sessionTokenFrom(request.headers.get('cookie'));
@@ -163,8 +163,15 @@ async function saveAnnexes(actor: Parameters<typeof can>[0], input: unknown): Pr
     : json({ ok: false, error: { code: 'conflict' } }, 409);
 }
 
-/** The author moves a draft proposal between finance and pokyn. */
-async function retype(userId: string, input: unknown): Promise<Response> {
+/**
+ * The author moves their own draft or returned proposal between finance and pokyn: an edit, so
+ * it follows the edit rule (ADR 0052 leaves a proposal already started to its author), which the
+ * store enforces; only someone who may write points at all gets that far.
+ */
+async function retype(actor: Parameters<typeof can>[0], input: unknown): Promise<Response> {
+  if (!can(actor, { action: 'point.create' }))
+    return json({ ok: false, error: { code: 'forbidden' } }, 403);
+  const userId = actor.id;
   const decision = getContainer().limiter.take('submission', userId);
   if (!decision.ok) return rateLimited(decision.retryAfterMs);
   const request = retypeRequest(input);

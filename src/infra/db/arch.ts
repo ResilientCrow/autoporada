@@ -282,20 +282,31 @@ export function createArchStore(db: Database) {
       kind: 'finance' | 'pokyn';
     }): Promise<number | null> {
       const { id, authorId, expectedVersion, kind } = input;
-      const [row] = await db
-        .update(points)
-        .set({ kind, version: sql`${points.version} + 1`, updatedAt: sql`now()` })
-        .where(
-          and(
-            eq(points.id, id),
-            eq(points.authorId, authorId),
-            eq(points.version, expectedVersion),
-            inArray(points.state, ['draft', 'returned']),
-            inArray(points.kind, ['finance', 'pokyn']),
-          ),
-        )
-        .returning({ version: points.version });
-      return row ? row.version : null;
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(points)
+          .set({ kind, version: sql`${points.version} + 1`, updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(points.id, id),
+              eq(points.authorId, authorId),
+              eq(points.version, expectedVersion),
+              inArray(points.state, ['draft', 'returned']),
+              inArray(points.kind, ['finance', 'pokyn']),
+            ),
+          )
+          .returning({ version: points.version });
+        if (!row) return null;
+        // Audited as every other change of a point; the kind only, never the text.
+        await tx.insert(auditEvents).values({
+          actorId: authorId,
+          action: 'point.retyped',
+          targetType: 'point',
+          targetId: id,
+          data: { kind },
+        });
+        return row.version;
+      });
     },
   };
 }

@@ -119,3 +119,16 @@ describe('POST /api/arch/run arch.annexes', () => {
     expect(saved.saveAnnexes).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /api/arch/run arch.retype', () => {
+  it('refuses someone who may not write points, before touching the point', async () => {
+    const post = setup(world.as(await world.seed.user({ role: 'pending' })));
+    const body = JSON.stringify({
+      name: 'arch.retype',
+      input: { id: '0190e5f2-0000-7000-8000-000000000001', expectedVersion: 1, kind: 'pokyn' },
+    });
+    const response = await post(body.length, body);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: { code: 'forbidden' } });
+  });
+});
