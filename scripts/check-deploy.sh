@@ -162,6 +162,18 @@ until [ "$(docker inspect -f '{{.State.Health.Status}}' "$worker")" = healthy ];
 done
 [ "$(docker inspect -f '{{.RestartCount}}' "$worker")" = 0 ] || fail 'the worker restarted while booting'
 
+# Nothing depends on the two Gotenbergs, so `up -d` succeeds with a broken one: wait for their health.
+for service in gotenberg gotenberg-import; do
+  id=$(compose ps -q "$service")
+  [ -n "$id" ] || fail "the $service container is missing"
+  i=0
+  until [ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" = healthy ]; do
+    i=$((i + 1))
+    [ "$i" -lt 45 ] || fail "$service is not healthy after 90 s"
+    sleep 2
+  done
+done
+
 worker_logs=$(compose logs --no-color worker 2>&1)
 printf '%s\n' "$worker_logs" | grep -q '"msg":"worker.ready"' || fail 'the worker never logged worker.ready'
 if printf '%s\n' "$worker_logs" | grep -q '"level":"\(error\|fatal\)"'; then fail 'the worker logged an error'; fi
