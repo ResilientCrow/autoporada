@@ -9,7 +9,7 @@ import { createRateLimiter, LIMITS } from '../rate-limit';
 import { archRunSpec, MAX_BODY_BYTES, SMALL_BODY_BYTES } from './arch-run';
 
 // `saveAnnexes` reaches the store through the process container; only what it touches is stood in.
-const saved = vi.hoisted(() => ({ saveAnnexes: vi.fn(async () => 'saved' as const) }));
+const saved = vi.hoisted(() => ({ saveAnnexes: vi.fn(async () => 1) }));
 vi.mock('../container', () => ({
   getContainer: () => ({
     limiter: { take: () => ({ ok: true }) },
@@ -86,7 +86,7 @@ describe('POST /api/arch/run arch.annexes', () => {
     const post = setup(world.as(await world.seed.user({ role: 'headmaster' })));
     const body = JSON.stringify({
       name: 'arch.annexes',
-      input: { monday: MONDAY, annexes: [annex(part)] },
+      input: { monday: MONDAY, annexes: [annex(part)], expectedVersion: 0 },
     });
     return post(body.length, body);
   };
@@ -108,6 +108,14 @@ describe('POST /api/arch/run arch.annexes', () => {
     const response = await run(part);
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ ok: false, error: { code: 'invalid' } });
+    expect(saved.saveAnnexes).not.toHaveBeenCalled();
+  });
+
+  it('refuses a save that names no version it read, so a stale tab cannot overwrite', async () => {
+    saved.saveAnnexes.mockClear();
+    const post = setup(world.as(await world.seed.user({ role: 'headmaster' })));
+    const body = JSON.stringify({ name: 'arch.annexes', input: { monday: MONDAY, annexes: [] } });
+    expect((await post(body.length, body)).status).toBe(400);
     expect(saved.saveAnnexes).not.toHaveBeenCalled();
   });
 });

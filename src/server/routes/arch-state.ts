@@ -126,9 +126,10 @@ export async function archState(
   const docs = staff ? await db.documents() : [];
   // A generated porada is metadata only: its content is read on demand (`documents.read`).
   const openMondays = issueRows.filter((r) => r.status === 'open').map((r) => r.monday);
-  const annexRows = new Map<string, unknown>(
-    staff ? (await db.annexes(openMondays)).map((r) => [r.monday, r.annexes]) : [],
-  );
+  const annexList = staff ? await db.annexes(openMondays) : [];
+  const annexRows = new Map<string, unknown>(annexList.map((r) => [r.monday, r.annexes]));
+  // What `arch.annexes` sends back; a Monday with no row yet saves against 0.
+  for (const r of annexList) vers[`annexes:${r.monday}`] = r.version;
   const annexSetting = (m: string): unknown[] => {
     const v = annexRows.get(m);
     return Array.isArray(v) ? (v as unknown[]) : [];

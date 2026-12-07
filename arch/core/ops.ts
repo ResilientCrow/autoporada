@@ -160,7 +160,7 @@ export function toCalls(op: Op, { s, vers, real }: Ctx): Call[] {
     case 'refuseCancelFuture': return [{ name: 'future.refuseCancel', key: real(a[0]), input: { ...pw(a[0]), note: String(a[1] ?? '').trim() } }];
     case 'saveIssueTexts': return [{ name: 'issues.setDetails', key: `issue:${a[0]}`, input: { monday: a[0], ...issueV(a[0]), present: a[1], guests: a[2] } }];
     case 'setAnnex2': return [{ name: 'issues.setAnnex2', key: `issue:${a[0]}`, input: { monday: a[0], ...issueV(a[0]), body: a[1] ?? emptyRichDoc() } }];
-    case 'annexes': { const m = a[0] as string; return [{ name: 'arch.annexes', input: { monday: m, annexes: s.issues.find((i) => i.monday === m)?.annexes ?? [] } }]; }
+    case 'annexes': { const m = a[0] as string; return [{ name: 'arch.annexes', key: `annexes:${m}`, input: { monday: m, annexes: s.issues.find((i) => i.monday === m)?.annexes ?? [], expectedVersion: vers[`annexes:${m}`] ?? 0 } }]; }
     case 'setPlaceholder': return [{ name: 'issues.setPlaceholder', key: `ph:${real(a[1])}`, input: { monday: a[0], itemId: real(a[1]), paragraph: a[2], expectedVersion: vers[`ph:${real(a[1])}`] ?? 0 } }];
     case 'confirmPlaceholder': return [{ name: 'issues.confirmPlaceholder', key: `ph:${real(a[1])}`, input: { monday: a[0], itemId: real(a[1]), expectedVersion: vers[`ph:${real(a[1])}`] ?? 0, akceVersion: vers[real(a[1])] ?? 1 } }];
     case 'addRow': {

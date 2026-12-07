@@ -114,17 +114,26 @@ const withoutIds = (annexes: unknown[]): unknown[] =>
     };
   });
 
-/** `{ monday, annexes }`: the porada's own annexes, in the shape its snapshot takes. */
+/** `{ monday, annexes, expectedVersion }`: the porada's own annexes, in the shape its snapshot takes. */
 async function saveAnnexes(actor: Parameters<typeof can>[0], input: unknown): Promise<Response> {
   if (!can(actor, { action: 'issue.edit' }))
     return json({ ok: false, error: { code: 'forbidden' } }, 403);
   const c = getContainer();
   const decision = c.limiter.take('admin', actor.id);
   if (!decision.ok) return rateLimited(decision.retryAfterMs);
-  const { monday, annexes } = (input ?? {}) as { monday?: unknown; annexes?: unknown };
+  const { monday, annexes, expectedVersion } = (input ?? {}) as {
+    monday?: unknown;
+    annexes?: unknown;
+    expectedVersion?: unknown;
+  };
   const list = Array.isArray(annexes) ? annexes : null;
   const parsed = list ? z.array(issueAnnexSchema).safeParse(withoutIds(list)) : null;
-  if (typeof monday !== 'string' || !z.iso.date().safeParse(monday).success || !parsed?.success) {
+  if (
+    typeof monday !== 'string' ||
+    !z.iso.date().safeParse(monday).success ||
+    !z.int().nonnegative().safeParse(expectedVersion).success ||
+    !parsed?.success
+  ) {
     return json({ ok: false, error: { code: 'invalid' } }, 400);
   }
   const images = parsed.data.flatMap((a) =>
@@ -140,8 +149,14 @@ async function saveAnnexes(actor: Parameters<typeof can>[0], input: unknown): Pr
   if (Buffer.byteLength(JSON.stringify(list)) > ANNEXES_MAX_BYTES) {
     return json({ ok: false, error: { code: 'too-long' } }, 400);
   }
-  const saved = await c.arch.saveAnnexes(monday, list!, actor.id, c.app.clock.now());
-  if (saved === 'saved') return json({ ok: true, data: {} });
+  const saved = await c.arch.saveAnnexes(
+    monday,
+    list!,
+    expectedVersion as number,
+    actor.id,
+    c.app.clock.now(),
+  );
+  if (typeof saved === 'number') return json({ ok: true, data: { version: saved } });
   // A dropped porada is gone (ADR 0054 item 7), as `ensureIssue` answers a use case.
   return saved === 'not-found'
     ? json({ ok: false, error: { code: 'not-found' } }, 404)
