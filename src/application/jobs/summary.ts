@@ -15,10 +15,8 @@ export const headmasterSummary: JobHandler<'headmaster.summary'> = async ({ db, 
     { principal: PRINCIPAL, now: clock.now(), requestId: job.id },
     { mode: 'write', transactionTimeoutMs: JOB_TX_TIMEOUT_MS },
     async (tx) => {
-      const [issue, late] = await Promise.all([
-        summaryIssue(tx, tx.ctx.now),
-        lateSummaryIssue(tx, tx.ctx.now),
-      ]);
+      const issue = await summaryIssue(tx, tx.ctx.now);
+      const late = await lateSummaryIssue(tx, tx.ctx.now);
       if (!issue && !late) return 0;
       let count = 0;
       for (const user of (await tx.users.list()).filter(isHeadmaster)) {
