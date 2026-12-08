@@ -12,12 +12,14 @@ document in the school's layout.
 
 The user interface is in Czech. The documentation and the code are in English.
 
-> **Status, November 2026.** The application is built and tested end to end
-> against local stand-ins for Microsoft 365. It has not been installed on the
-> school server yet: the first installation
-> ([docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)) and the recommended test against the
-> real school tenant ([deploy/SMOKE-TEST.md](deploy/SMOKE-TEST.md)) are still to
-> be done. What is not built is listed under [Status in detail](#status-in-detail).
+> **Status, December 2026.** The current release is **v0.9.2**. The application
+> is built and tested end to end against local stand-ins for Microsoft 365, and
+> each release publishes ready-made images to the school's Gitea, so a server
+> installs it with Docker Compose alone
+> ([docs/SIMPLE-INSTALL.md](docs/SIMPLE-INSTALL.md)). It has not been installed on
+> the school server yet: the first installation and the recommended test against
+> the real school tenant ([deploy/SMOKE-TEST.md](deploy/SMOKE-TEST.md)) are still
+> to be done. What is not built is listed under [Status in detail](#status-in-detail).
 
 ## Contents
 
@@ -121,7 +123,9 @@ Built and covered by automated tests:
 - generation of the DOCX and the PDF, the archive and the downloads;
 - e-mails: decisions about access and about points, the request for a report,
   deadline reminders, reminders of late reports;
-- the production stack in `deploy/` with its installation script.
+- the production stack in `deploy/` with its installation script, and the
+  simple install in `deploy/simple/` that runs the published release images;
+- the checks and the image publishing on the school's Gitea (`.gitea/workflows`).
 
 **Not built.** Each of these has a manual replacement in
 [docs/OPERATIONS.md](docs/OPERATIONS.md):
@@ -141,6 +145,7 @@ Built and covered by automated tests:
 
 | If you are… | Read |
 |---|---|
+| School IT, installing a published release with Docker Compose (the quickest way) | [docs/SIMPLE-INSTALL.md](docs/SIMPLE-INSTALL.md): pick the release, fill in `.env`, `docker compose up -d` |
 | School IT, installing the app for the first time | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), which leads you through [docs/ENTRA-SETUP.md](docs/ENTRA-SETUP.md) (the Microsoft 365 part) and [deploy/SMOKE-TEST.md](deploy/SMOKE-TEST.md) (the recommended test of a new installation) |
 | School IT, keeping it running | [docs/OPERATIONS.md](docs/OPERATIONS.md): backups, restore, updates, certificates, emergencies, troubleshooting |
 | Whoever runs the school's Gitea | [docs/GITEA.md](docs/GITEA.md): the runner, the registry token, publishing a release's images |
@@ -150,8 +155,12 @@ Built and covered by automated tests:
 
 ## Running it at the school
 
-Everything school IT needs is in two documents:
+Everything school IT needs is in these documents:
 
+- [docs/SIMPLE-INSTALL.md](docs/SIMPLE-INSTALL.md) runs a published release
+  (such as `v0.9.2`) from the images on the school's Gitea with Docker Compose.
+  If the packages are not public, the server logs in to the registry first with
+  a token that only has the `read:package` scope.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) installs the app on a new server,
   step by step, from an empty Linux machine to the first porada.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md) is the runbook for the time after:
