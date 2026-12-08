@@ -33,7 +33,10 @@ const shape = z.object({
   NODE_ENV: z.string().optional(),
   APP_ORIGIN: origin,
   DATABASE_URL: databaseUrl,
-  OIDC_ISSUER: httpUrl,
+  /** Entra's authority is lowercase; a tenant id pasted in capitals (the simple install) is too. */
+  OIDC_ISSUER: httpUrl.transform((url) =>
+    url.toLowerCase().startsWith('https://login.microsoftonline.com/') ? url.toLowerCase() : url,
+  ),
   OIDC_TENANT_ID: z.guid(),
   OIDC_CLIENT_ID: z.string().min(1),
   OIDC_CLIENT_SECRET: z.string().min(1).optional(),

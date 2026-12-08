@@ -226,6 +226,22 @@ describe('loadConfig hardening', () => {
     expect(problems).toEqual(['OIDC_ISSUER: must be the school tenant authority in production']);
   });
 
+  it('takes a tenant id pasted in capitals, as the simple install puts it into the issuer', () => {
+    const upper = '3F2C1A4E-0000-4000-8000-000000000000';
+    const config = loadConfig(
+      {
+        ...PROD_ENV,
+        OIDC_TENANT_ID: upper,
+        OIDC_ISSUER: `https://login.microsoftonline.com/${upper}/v2.0`,
+      },
+      prodFiles,
+    );
+    expect(config.oidc.issuer).toBe(
+      'https://login.microsoftonline.com/3f2c1a4e-0000-4000-8000-000000000000/v2.0',
+    );
+    expect(config.oidc.tenantId).toBe('3f2c1a4e-0000-4000-8000-000000000000');
+  });
+
   it('allows only Microsoft Graph over https in production', () => {
     const env = { ...PROD_ENV, GRAPH_BASE_URL: 'http://graph.evil.example/v1.0' };
     expect(problemsOf(() => loadConfig(env, prodFiles))).toEqual([
