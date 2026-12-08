@@ -11,7 +11,7 @@ import {
   refreezable,
   submitMonday,
   workingSlot,
-  workspaceSlot,
+  earlierOpenSlot,
   type DeadlineRule,
   type IssueSlot,
   type IssueRow,
@@ -116,7 +116,7 @@ describe('the workspace opens an earlier porada still open (ADR 0040 item 2)', (
     ];
     const work = workingSlot(today, slots)!;
     expect(toIsoDate(work.monday)).toBe('2026-12-14');
-    expect(toIsoDate(workspaceSlot(work, slots).monday)).toBe('2026-12-07');
+    expect(toIsoDate(earlierOpenSlot(today, work.monday, slots)!.monday)).toBe('2026-12-07');
   });
 
   it('opens the working porada once the earlier one is generated', () => {
@@ -125,6 +125,16 @@ describe('the workspace opens an earlier porada still open (ADR 0040 item 2)', (
       slot('2026-12-14', '2026-12-14', 'open'),
     ];
     const work = workingSlot(today, slots)!;
-    expect(workspaceSlot(work, slots)).toBe(work);
+    expect(earlierOpenSlot(today, work.monday, slots)).toBeUndefined();
+  });
+
+  it('passes over a past week whose meeting is over: it is outside the calendar (item 4)', () => {
+    const slots = [
+      slot('2026-11-02', '2026-11-02', 'open'),
+      slot('2026-12-07', '2026-12-09', 'open'),
+      slot('2026-12-14', '2026-12-14', 'open'),
+    ];
+    expect(toIsoDate(earlierOpenSlot(today, d('2026-12-14'), slots)!.monday)).toBe('2026-12-07');
+    expect(earlierOpenSlot(today, d('2026-12-07'), slots)).toBeUndefined();
   });
 });

@@ -54,12 +54,22 @@ export const workingSlot = (today: CalDate, slots: readonly IssueSlot[]): IssueS
   null;
 
 /**
- * The porada the workspace opens: an earlier porada still open (its meeting passed, it was neither
- * generated nor dropped) comes first, so it can be generated or dropped (ADR 0040 item 2).
+ * The earlier porada still open (its meeting passed, it was neither generated nor dropped) that
+ * holds `monday` back (ADR 0040 item 2), as the server's calendar sees it: a past week whose
+ * meeting is over is outside the calendar (ADR 0040 item 4, `IssueRepo.calendar`).
  */
-export const workspaceSlot = (work: IssueSlot, slots: readonly IssueSlot[]): IssueSlot =>
-  slots.find((slot) => slot.status === 'open' && compareDates(slot.monday, work.monday) < 0) ??
-  work;
+export const earlierOpenSlot = (
+  today: CalDate,
+  monday: CalDate,
+  slots: readonly IssueSlot[],
+): IssueSlot | undefined =>
+  slots.find(
+    (slot) =>
+      slot.status === 'open' &&
+      compareDates(slot.monday, monday) < 0 &&
+      (compareDates(slot.monday, mondayOf(today)) >= 0 ||
+        compareDates(slot.meetingDate, today) >= 0),
+  );
 
 /** The Monday a new rule applies from: the one after `keep`, the Monday a hand-in goes to now. */
 export const ruleFrom = (keep: CalDate): CalDate => addDays(keep, 7);

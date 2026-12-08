@@ -1,5 +1,5 @@
 import { isStudentTier, type Tier, type UserFunction } from '@/domain/actor';
-import { deadline, planAdd, planDrop, planMove, workspaceSlot, type IssueSlot } from '@/domain/calendar';
+import { deadline, planAdd, planDrop, planMove, earlierOpenSlot, type IssueSlot } from '@/domain/calendar';
 import { missingForSubmit, newDraft, openingInput, REPORT_BULLETS, submittedContent, type PointContent, type PointKind } from '@/domain/report';
 import { openingSentence, type Salutation } from '@/domain/cs';
 import { addDays, compareDates, parseIsoDate, parseWallTime, toIsoDate, type CalDate } from '@/domain/time';
@@ -20,7 +20,7 @@ const mail = (s: State, toId: string, subject: string, body: string): State => {
 };
 const audit = (s: State, what: string): State => ({ ...s, audit: [{ at: s.now, who: s.userId ?? 'system', what }, ...s.audit] });
 /** The porada workspace: an earlier porada still open comes first, to be generated or dropped (ADR 0040 item 2). */
-export const workspace = (s: State): IssueSlot => workspaceSlot(working(s), slotsOf(s));
+export const workspace = (s: State): IssueSlot => { const w = working(s); return earlierOpenSlot(todayOf(s), w.monday, slotsOf(s)) ?? w; };
 /** The working porada and the workspace always have their rows, whatever an action or the clock just moved. */
 export const settle = (s: State): State => ensureIssue(ensureIssue(s, toIsoDate(working(s).monday)), toIsoDate(workspace(s).monday));
 const ensureIssue = (s: State, monday: string): State => {
