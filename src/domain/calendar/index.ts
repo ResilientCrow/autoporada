@@ -55,6 +55,7 @@ export {
   refreezable,
   ruleFrom,
   workingSlot,
+  workspaceSlot,
 } from './selection';
 export { summaryDue } from './summary';
 export { pointMonday } from './placement';

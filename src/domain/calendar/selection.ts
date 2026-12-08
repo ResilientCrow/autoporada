@@ -53,6 +53,14 @@ export const workingSlot = (today: CalDate, slots: readonly IssueSlot[]): IssueS
   slots.find((slot) => slot.status === 'open' && compareDates(slot.meetingDate, today) >= 0) ??
   null;
 
+/**
+ * The porada the workspace opens: an earlier porada still open (its meeting passed, it was neither
+ * generated nor dropped) comes first, so it can be generated or dropped (ADR 0040 item 2).
+ */
+export const workspaceSlot = (work: IssueSlot, slots: readonly IssueSlot[]): IssueSlot =>
+  slots.find((slot) => slot.status === 'open' && compareDates(slot.monday, work.monday) < 0) ??
+  work;
+
 /** The Monday a new rule applies from: the one after `keep`, the Monday a hand-in goes to now. */
 export const ruleFrom = (keep: CalDate): CalDate => addDays(keep, 7);
 

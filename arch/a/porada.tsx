@@ -16,7 +16,7 @@ import { AnnexEditor, annexDoc, annexToText, DocNav, OutlineField, TextPart } fr
 import { App, Back, Desk, Dialog, goReplace, Ic, Item, Note, Sec, Seg, Stamp, Todo, Toast, Top, useNarrow, WHEN } from './ui';
 
 const notYet = (n: number) => (n === 1 ? '1 zatím nevyjde, protože čeká na schválení' : n < 5 ? `${n} zatím nevyjdou, protože čekají na schválení` : `${n} zatím nevyjde, protože čeká na schválení`);
-const useM = () => { const { s } = useStore(); return Q.workingMonday(s); };
+const useM = () => { const { s } = useStore(); return Q.toIsoDate(A.workspace(s).monday); };
 const { counts } = Q;
 const ATT = { label: 'Čeká na Vás', test: (i: Q.OutlineItem) => i.state === 'submitted' || (i.kind === 'missing' && i.state !== 'checked') };
 let deskTop = 0;
@@ -37,7 +37,7 @@ function WholeDesk({ pending = true, note, focus, follow }: { pending?: boolean;
 }
 const Jr = ({ n, t, why, to, a, st }: { n: number; t: string; why: string; to: string; a?: string; st: 'c' | 'd' | '' }) => <li className={st}><a href={`#${to}`}><i>{st === 'd' ? <Ic n="chk" /> : n}</i><span className="tx"><b>{t}</b><span>{why}</span></span>{a ? <span className="btn">{a}</span> : null}</a></li>;
 export function Porada() {
-  const { s } = useStore(); const u = Q.me(s)!; const m = useM(); const iss = Q.issueOf(s, m); const sl = Q.working(s);
+  const { s } = useStore(); const u = Q.me(s)!; const m = useM(); const iss = Q.issueOf(s, m); const sl = A.workspace(s);
   const [dlg, setDlg] = useState<'move' | 'drop' | 'add' | null>(null);
   if (!iss) return <PoradaVirtual m={m} />;
   const whole = Q.buildDoc(s, m, { pending: true });

@@ -36,15 +36,14 @@ test('the headmaster generates the porada and downloads its DOCX and PDF', async
   await signInAs(new RegExp(`^Test – ${personaOf('rizeni', 'desktop').subject}`));
   await expect(page.getByRole('heading', { level: 1, name: 'Dobrý den.' })).toBeVisible();
 
-  // This week's meeting is past, so next week's porada is the one Arch previews, and it is held.
+  // This week's meeting is past and its porada not generated: the workspace opens it, not next
+  // week's, so it can still be generated (ADR 0040 item 2), and nothing holds it.
   await setMeetingDate(DAY, addDaysIso(pragueToday(), -1));
   await page.goto('/#/porada/nahled');
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Náhled porady' })).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: /^Nejdřív je potřeba uzavřít poradu/ }),
-  ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Vygenerovat a zveřejnit' })).toHaveAttribute(
+  await expect(page.getByText(/^Nejdřív je potřeba uzavřít poradu/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Vygenerovat a zveřejnit' })).not.toHaveAttribute(
     'aria-disabled',
     'true',
   );
