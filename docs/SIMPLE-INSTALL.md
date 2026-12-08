@@ -63,9 +63,10 @@ Fill in `.env`:
 | `HEADMASTER_OID` | The Object ID from step 1.7; empty it after the first sign-in |
 | `MAIL_FROM` | The shared mailbox |
 | `IMAGE_PREFIX` | `<gitea host>/<owner>/`, as the Gitea's **Packages** page shows it |
-| `APP_VERSION` | The release to run, such as `v0.9.1` (a tag the Packages page lists). Set it: `latest` follows every published tag, test tags included |
+| `APP_VERSION` | The release to run, such as `v0.9.2` (a tag the Packages page lists). Set it: `latest` follows every published tag, test tags included |
 
-If the packages are not public, `docker login <gitea host>` first.
+If the packages are not public (the owner's profile is not public), `docker login <gitea host>`
+first, with a Gitea user and an access token that has only the `read:package` scope.
 
 ```sh
 docker compose up -d
