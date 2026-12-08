@@ -44,14 +44,14 @@ const row = (recipientId: string, dedupeKey: string) => ({
   jobId: '00000000-0000-7000-8000-00000000b001',
 });
 
+/** One query at a time: a transaction's client runs them in turn. */
 const keys = () =>
-  ledger(async (tx) =>
-    Promise.all(
-      ['old.sent', 'old.skipped', 'edge.sent', 'new.sent'].map(async (k) =>
-        (await tx.mailLedger.get(k)) ? k : null,
-      ),
-    ),
-  ).then((found) => found.filter((k) => k !== null));
+  ledger(async (tx) => {
+    const found: string[] = [];
+    for (const k of ['old.sent', 'old.skipped', 'edge.sent', 'new.sent'])
+      if (await tx.mailLedger.get(k)) found.push(k);
+    return found;
+  });
 
 describe('the mail.prune handler', () => {
   it('deletes ledger rows settled more than 91 days ago, skipped ones included, and is idempotent', async () => {

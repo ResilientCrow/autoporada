@@ -30,10 +30,8 @@ export async function lateReportsFor(tx: Reads, issue: IssueRow): Promise<LateRe
     from: addDays(instantToWallClock(issue.deadlineAt).date, -1),
     to: addDays(issue.meetingDate, -1),
   };
-  const [akce, reports] = await Promise.all([
-    tx.futureItems.reportsEnding(window),
-    tx.points.reportPoints(window),
-  ]);
+  const akce = await tx.futureItems.reportsEnding(window);
+  const reports = await tx.points.reportPoints(window);
   const late: { facts: LateFacts; handedIn: boolean }[] = [
     ...akce.map((item) => ({ facts: item, handedIn: false })),
     ...reports.map((point) => ({

@@ -99,6 +99,9 @@ export default defineConfig([
     'next-env.d.ts',
     // Other sessions' git worktrees (Claude Code), each a full checkout.
     '.claude/**',
+    // Local agent tools' state (Remember, Serena); never committed.
+    '.remember/**',
+    '.serena/**',
     // Branch arch-ui: the Arch client's build output and its vendored copies of the prototype's modules.
     'public/arch/**',
   ]),

@@ -44,7 +44,7 @@ record that supersedes it.
 | [0036](0036-a-returned-proposal-keeps-its-place.md) | A returned proposal keeps its place in the outline | Accepted |
 | [0037](0037-four-mails-switched-off.md) | Four mails switched off | Accepted |
 | [0038](0038-generation-and-the-archive.md) | Generation and the archive | Accepted; item 4 (the worker's grant on the DOCX) superseded by 0039 |
-| [0039](0039-the-worker-sees-only-the-docx-it-converts.md) | The worker sees only the DOCX it converts | Accepted |
+| [0039](0039-the-worker-sees-only-the-docx-it-converts.md) | The worker sees only the DOCX it converts | Accepted; item 5 amended by 0080 |
 | [0040](0040-poradas-are-generated-in-order.md) | Poradas are generated in order | Accepted; amended by 0054 (open poradas only) |
 | [0041](0041-no-unskip-behind-a-generated-porada.md) | No unskip behind a generated porada | Accepted; superseded by 0054 |
 | [0042](0042-development-allows-inline-style-elements.md) | Development allows inline style elements | Accepted |
@@ -85,3 +85,5 @@ record that supersedes it.
 | [0077](0077-participants-from-a-spreadsheet.md) | Participants from a spreadsheet | Accepted; adds to 0060 and 0066 |
 | [0078](0078-images-from-the-school-gitea.md) | Images from the school's Gitea | Accepted; adds to 0008 |
 | [0079](0079-simple-install.md) | A simple install beside the hardened one | Accepted; adds to 0008 and 0078 |
+| [0080](0080-a-download-starts-on-the-apps-own-host.md) | A download starts on the app's own host | Accepted; amends 0039 item 5 |
+| [0081](0081-sign-in-limits-a-shared-address-cannot-fill.md) | Sign-in limits a shared address cannot fill | Accepted; amends plan §4 (`/auth/*` limit) |

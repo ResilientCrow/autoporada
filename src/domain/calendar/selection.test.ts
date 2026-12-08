@@ -10,7 +10,10 @@ import {
   issueSlots,
   refreezable,
   submitMonday,
+  workingSlot,
+  earlierOpenSlot,
   type DeadlineRule,
+  type IssueSlot,
   type IssueRow,
 } from './index';
 
@@ -98,5 +101,40 @@ describe('a change of the deadline rule (ADR 0032)', () => {
       ['2026-11-09', deadline(d('2026-11-09'), SUNDAY)],
       ['2026-11-16', deadline(d('2026-11-18'), SUNDAY)],
     ]);
+  });
+});
+
+describe('the workspace opens an earlier porada still open (ADR 0040 item 2)', () => {
+  const slot = (monday: string, meeting: string, status: IssueStatus) =>
+    ({ monday: d(monday), meetingDate: d(meeting), status }) as unknown as IssueSlot;
+  const today = d('2026-12-08');
+
+  it('opens the porada met yesterday and never generated, so it can still be generated', () => {
+    const slots = [
+      slot('2026-12-07', '2026-12-07', 'open'),
+      slot('2026-12-14', '2026-12-14', 'open'),
+    ];
+    const work = workingSlot(today, slots)!;
+    expect(toIsoDate(work.monday)).toBe('2026-12-14');
+    expect(toIsoDate(earlierOpenSlot(today, work.monday, slots)!.monday)).toBe('2026-12-07');
+  });
+
+  it('opens the working porada once the earlier one is generated', () => {
+    const slots = [
+      slot('2026-12-07', '2026-12-07', 'generated'),
+      slot('2026-12-14', '2026-12-14', 'open'),
+    ];
+    const work = workingSlot(today, slots)!;
+    expect(earlierOpenSlot(today, work.monday, slots)).toBeUndefined();
+  });
+
+  it('passes over a past week whose meeting is over: it is outside the calendar (item 4)', () => {
+    const slots = [
+      slot('2026-11-02', '2026-11-02', 'open'),
+      slot('2026-12-07', '2026-12-09', 'open'),
+      slot('2026-12-14', '2026-12-14', 'open'),
+    ];
+    expect(toIsoDate(earlierOpenSlot(today, d('2026-12-14'), slots)!.monday)).toBe('2026-12-07');
+    expect(earlierOpenSlot(today, d('2026-12-07'), slots)).toBeUndefined();
   });
 });

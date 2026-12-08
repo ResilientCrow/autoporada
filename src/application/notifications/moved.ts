@@ -58,10 +58,8 @@ export async function movedRecipients(
     toIsoDate(issue.monday) === notice.monday &&
     deadlineMinute(issue.deadlineAt) === deadlineMinute(new Date(notice.deadlineAt));
   if (!current) return null;
-  const [owing, waiting] = await Promise.all([
-    authorsOwing(tx, issue, now),
-    authorsWaiting(tx, issue, now),
-  ]);
+  const owing = await authorsOwing(tx, issue, now);
+  const waiting = await authorsWaiting(tx, issue, now);
   return { monday: issue.monday, userIds: [...new Set([...owing, ...waiting])] };
 }
 
@@ -81,10 +79,8 @@ export async function loadMoved(
 ): Promise<MovedFacts> {
   const { now } = tx.ctx;
   const issue = await reminderIssue(tx, now);
-  const [waiting, owing] = await Promise.all([
-    waitingAuthors(tx, issue, now),
-    owingAuthors(tx, issue, now),
-  ]);
+  const waiting = await waitingAuthors(tx, issue, now);
+  const owing = await owingAuthors(tx, issue, now);
   const hasWork = waiting.includes(userId) || owing.includes(userId);
   return { ...issue, hasWork };
 }

@@ -91,10 +91,8 @@ export interface EndedAkce {
 /** The akce whose `report.ended` mail is due now: ended, late for their slot and not yet written. */
 export async function endedAkce(tx: Reads, now: Date): Promise<readonly EndedAkce[]> {
   const today = instantToWallClock(now).date;
-  const [items, { slots, rule, plannedThrough }] = await Promise.all([
-    tx.futureItems.reportsEnding({ from: addDays(today, -1), to: today }),
-    readSlots(tx, now),
-  ]);
+  const items = await tx.futureItems.reportsEnding({ from: addDays(today, -1), to: today });
+  const { slots, rule, plannedThrough } = await readSlots(tx, now);
   return items.flatMap((item) => {
     const close = lateClose(slots, rule, plannedThrough, now, item);
     return close && lateMailDue('ended', eventEnd(item), close.due, now) ? [{ item, close }] : [];
@@ -140,11 +138,9 @@ export async function lastCalls(
 ): Promise<readonly LastCallIds[]> {
   const today = instantToWallClock(now).date;
   const window = { from: addDays(today, -1), to: today };
-  const [akce, reports, { slots, rule, plannedThrough }] = await Promise.all([
-    tx.futureItems.reportsEnding(window),
-    tx.points.reportPoints(window),
-    readSlots(tx, now),
-  ]);
+  const akce = await tx.futureItems.reportsEnding(window);
+  const reports = await tx.points.reportPoints(window);
+  const { slots, rule, plannedThrough } = await readSlots(tx, now);
   const candidates = [
     ...akce.map((item) => ({ kind: 'akce' as const, ...item })),
     ...reports

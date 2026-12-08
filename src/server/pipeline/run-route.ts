@@ -44,6 +44,8 @@ export interface RouteSpec {
    * `Retry-After`. A route a reader opens in the browser sends them to a page that says so.
    */
   rateLimited?(retryAfterSeconds: number): Response;
+  /** The key of a `request` limit; none counts the request by its client address. */
+  limitKey?(request: Request): string | undefined;
 }
 
 /** What a route's `failure` hears of an exception (ADR 0044). */
@@ -106,8 +108,11 @@ export async function runRoute(
           status(429, { 'Retry-After': String(retryAfterSeconds) }),
       );
     };
-    if (limit?.key === 'ip') {
-      const refused = limited(clientIp(request.headers.get('x-forwarded-for')));
+    if (limit?.key === 'ip' || limit?.key === 'request') {
+      const own = limit.key === 'request' ? spec.limitKey?.(request) : undefined;
+      const refused = limited(
+        own !== undefined ? `key:${own}` : clientIp(request.headers.get('x-forwarded-for')),
+      );
       if (refused) return refused;
     }
     const token = sessionTokenFrom(request.headers.get('cookie'));

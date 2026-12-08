@@ -125,10 +125,15 @@ export async function archState(
   const ph = await archPlaceholders(db, { staff, head }, futureRows, vers);
   const docs = staff ? await db.documents() : [];
   // A generated porada is metadata only: its content is read on demand (`documents.read`).
-  const openMondays = issueRows.filter((r) => r.status === 'open').map((r) => r.monday);
-  const annexRows = new Map<string, unknown>(
-    staff ? (await db.annexes(openMondays)).map((r) => [r.monday, r.annexes]) : [],
-  );
+  // A virtual porada (no row yet, ADR 0054) keeps annexes too: `arch.annexes` saves them.
+  const openMondays = [
+    ...issueRows.filter((r) => r.status === 'open').map((r) => r.monday),
+    ...slots.filter((sl) => !sl.stored).map((sl) => toIsoDate(sl.monday)),
+  ];
+  const annexList = staff ? await db.annexes(openMondays) : [];
+  const annexRows = new Map<string, unknown>(annexList.map((r) => [r.monday, r.annexes]));
+  // What `arch.annexes` sends back; a Monday with no row yet saves against 0.
+  for (const r of annexList) vers[`annexes:${r.monday}`] = r.version;
   const annexSetting = (m: string): unknown[] => {
     const v = annexRows.get(m);
     return Array.isArray(v) ? (v as unknown[]) : [];

@@ -1,4 +1,4 @@
-import { calendarBoundary, eventEnd, issueSlots, owedPorada, reportCloses, workingSlot, deadline, type DeadlineRule, type IssueSlot } from '@/domain/calendar';
+import { calendarBoundary, earlierOpenSlot, eventEnd, issueSlots, owedPorada, reportCloses, workingSlot, deadline, type DeadlineRule, type IssueSlot } from '@/domain/calendar';
 import { isStudentTier } from '@/domain/actor';
 import { suggestGenitive, formatClose, formatDayMonth, formatWeekdayNumeric, onWeekday, participantsFits, severalPeople, salutationsFor, placeholderParagraph, schoolYear, weekdayName } from '@/domain/cs';
 import { missingForSubmit, REPORT_BULLETS, type BulletSpec, type DraftPerson } from '@/domain/report';
@@ -280,7 +280,7 @@ export type Check = { level: 'block' | 'warn' | 'ok'; code: string; text: string
 export function preflight(s: State, monday: string): Check[] {
   const iss = issueOf(s, monday); const c: Check[] = [];
   if (!iss) return c;
-  const earlier = slotsOf(s).find((x) => x.status === 'open' && toIsoDate(x.monday) < monday);
+  const earlier = earlierOpenSlot(todayOf(s), parseIsoDate(monday), slotsOf(s));
   if (earlier) c.push({ level: 'block', code: 'earlier-open', text: `Nejdřív je potřeba uzavřít poradu ${dm(earlier.monday)}: vygenerovat ji, nebo ji zrušit, když se nekoná.`, to: toIsoDate(earlier.monday) });
   const built = buildDoc(s, monday);
   if (built.errors.length) c.push({ level: 'block', code: 'invalid', text: 'Dokument teď nejde sestavit. Zkontrolujte přítomné a pokyny.' });

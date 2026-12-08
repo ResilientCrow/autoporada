@@ -34,11 +34,9 @@ export async function lateReportsExpected(
     from: addDays(instantToWallClock(slot.deadlineAt).date, -1),
     to: addDays(slot.meetingDate, -1),
   };
-  const [akce, drafts, draftFacts] = await Promise.all([
-    tx.futureItems.awaitingReport(window),
-    tx.points.draftReports(window),
-    tx.points.draftReportFacts(window),
-  ]);
+  const akce = await tx.futureItems.awaitingReport(window);
+  const drafts = await tx.points.draftReports(window);
+  const draftFacts = await tx.points.draftReportFacts(window);
   const candidates: { id: string; of: 'akce' | 'point'; title: string; facts: LateFacts }[] = [
     ...akce.flatMap(({ id, content }) => {
       const lastDay = content.endDate ?? content.startDate;

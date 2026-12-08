@@ -32,7 +32,11 @@ function deps(principal: UserPrincipal | null = null) {
     useCases: new Set([count]),
     resolvePrincipal: async (token) => (token === 'good' ? principal : null),
     limiter: createRateLimiter({
-      limits: { ...LIMITS, auth: { ...LIMITS.auth, max: 1 } },
+      limits: {
+        ...LIMITS,
+        auth: { ...LIMITS.auth, max: 1 },
+        authCallback: { ...LIMITS.authCallback, max: 1 },
+      },
       now: () => 0,
     }),
     log,
@@ -178,6 +182,23 @@ describe('runRoute', () => {
     expect(limited.headers.get('retry-after')).toBe('60');
     expect(resolve).toHaveBeenCalledTimes(1);
     expect((await from('198.51.100.1')).status).toBe(200);
+  });
+
+  it('counts a request limit by the route’s own key, and by address when it has none', async () => {
+    const { routeDeps } = deps();
+    const spec = route({
+      access: 'public',
+      rateLimit: 'authCallback',
+      limitKey: (r) => new URL(r.url).searchParams.get('k') ?? undefined,
+    });
+    const send = (path: string) =>
+      runRoute(routeDeps, spec, request(path, { ip: '203.0.113.7' }), segment);
+    // One school address: each sign-in has its own count, so one used up stops no other.
+    expect((await send('/auth/callback?k=a')).status).toBe(200);
+    expect((await send('/auth/callback?k=a')).status).toBe(429);
+    expect((await send('/auth/callback?k=b')).status).toBe(200);
+    expect((await send('/auth/callback')).status).toBe(200);
+    expect((await send('/auth/callback')).status).toBe(429);
   });
 
   it('answers a limited request with the route’s own response when it has one', async () => {

@@ -58,11 +58,9 @@ async function summaryFacts(
   const { monday, meetingDate } = issue;
   const { now } = tx.ctx;
   // Placement reads no deadline, so the rule `readSlots` also returns is not needed here.
-  const [{ slots: rows }, handedIn, late] = await Promise.all([
-    readSlots(tx, now),
-    tx.points.handedInFor(monday),
-    lateReportsFor(tx, issue),
-  ]);
+  const { slots: rows } = await readSlots(tx, now);
+  const handedIn = await tx.points.handedInFor(monday);
+  const late = await lateReportsFor(tx, issue);
   const slots = rows.map((slot) =>
     isSameDate(slot.monday, monday) ? { ...slot, status: 'open' as const } : slot,
   );

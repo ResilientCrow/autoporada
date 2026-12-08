@@ -3,13 +3,16 @@ import type { FailureCause } from '@/contracts';
 import type { RouteSpec } from '../pipeline';
 import type { AuthDeps } from './deps';
 import { callback } from './callback';
+import { cookieValue } from '../pipeline';
 import { clearCookie, SIGN_IN_COOKIE } from './cookies';
 import { login, stepUp } from './login';
 import { logout, signOutFailed } from './logout';
 import { seeOther, signInFailed } from './outcome';
+import { digest, isToken } from './tokens';
 
 /**
- * The sign-in routes, all limited by client address (plan §4). Whatever
+ * The sign-in routes. Start and sign-out are limited by client address (plan §4); the return
+ * from Entra per sign-in cookie and the step-up per person (ADR 0081). Whatever
  * throws, the browser still gets a redirect to the sign-in page naming the
  * cause (ADR 0044), and the route's cookie is still cleared.
  */
@@ -29,7 +32,11 @@ export function authRouteSpecs(
     callback: {
       name: 'auth.callback',
       access: 'public',
-      rateLimit: 'auth',
+      rateLimit: 'authCallback',
+      limitKey: (request) => {
+        const cookie = cookieValue(request.headers.get('cookie'), SIGN_IN_COOKIE);
+        return isToken(cookie) ? digest(cookie) : undefined;
+      },
       handle: (request, ctx) => callback(deps(), request, ctx),
       failure: ({ cause }) => failed(cause, [clearCookie(SIGN_IN_COOKIE)]),
     },
@@ -43,7 +50,7 @@ export function authRouteSpecs(
     stepUp: {
       name: 'auth.stepUp',
       access: 'session',
-      rateLimit: 'auth',
+      rateLimit: 'authStepUp',
       handle: (request, ctx) => stepUp(deps(), request, ctx),
       failure: ({ cause }) => failed(cause),
     },

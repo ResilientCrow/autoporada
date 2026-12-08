@@ -9,7 +9,7 @@ import { createRateLimiter, LIMITS } from '../rate-limit';
 import { archRunSpec, MAX_BODY_BYTES, SMALL_BODY_BYTES } from './arch-run';
 
 // `saveAnnexes` reaches the store through the process container; only what it touches is stood in.
-const saved = vi.hoisted(() => ({ saveAnnexes: vi.fn(async () => 'saved' as const) }));
+const saved = vi.hoisted(() => ({ saveAnnexes: vi.fn(async () => 1) }));
 vi.mock('../container', () => ({
   getContainer: () => ({
     limiter: { take: () => ({ ok: true }) },
@@ -86,7 +86,7 @@ describe('POST /api/arch/run arch.annexes', () => {
     const post = setup(world.as(await world.seed.user({ role: 'headmaster' })));
     const body = JSON.stringify({
       name: 'arch.annexes',
-      input: { monday: MONDAY, annexes: [annex(part)] },
+      input: { monday: MONDAY, annexes: [annex(part)], expectedVersion: 0 },
     });
     return post(body.length, body);
   };
@@ -109,5 +109,44 @@ describe('POST /api/arch/run arch.annexes', () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ ok: false, error: { code: 'invalid' } });
     expect(saved.saveAnnexes).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no annex id', { title: 'Příloha', parts: [] }],
+    ['a long annex id', { id: 'a'.repeat(65), title: 'Příloha', parts: [] }],
+    [
+      'markup in a part id',
+      { id: 'a-1', title: 'Příloha', parts: [{ id: '<b>', kind: 'table', rows: [] }] },
+    ],
+  ])('refuses %s and saves nothing', async (_case, annex) => {
+    saved.saveAnnexes.mockClear();
+    const post = setup(world.as(await world.seed.user({ role: 'headmaster' })));
+    const body = JSON.stringify({
+      name: 'arch.annexes',
+      input: { monday: MONDAY, annexes: [annex], expectedVersion: 0 },
+    });
+    expect((await post(body.length, body)).status).toBe(400);
+    expect(saved.saveAnnexes).not.toHaveBeenCalled();
+  });
+
+  it('refuses a save that names no version it read, so a stale tab cannot overwrite', async () => {
+    saved.saveAnnexes.mockClear();
+    const post = setup(world.as(await world.seed.user({ role: 'headmaster' })));
+    const body = JSON.stringify({ name: 'arch.annexes', input: { monday: MONDAY, annexes: [] } });
+    expect((await post(body.length, body)).status).toBe(400);
+    expect(saved.saveAnnexes).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/arch/run arch.retype', () => {
+  it('refuses someone who may not write points, before touching the point', async () => {
+    const post = setup(world.as(await world.seed.user({ role: 'pending' })));
+    const body = JSON.stringify({
+      name: 'arch.retype',
+      input: { id: '0190e5f2-0000-7000-8000-000000000001', expectedVersion: 1, kind: 'pokyn' },
+    });
+    const response = await post(body.length, body);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ ok: false, error: { code: 'forbidden' } });
   });
 });

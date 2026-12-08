@@ -124,7 +124,7 @@ describe('the Arch annexes of a porada against a drop (READ COMMITTED)', () => {
     expect(dropped.ok).toBe(true);
     const arch = createArchStore(world.pg!.db);
     expect(
-      await arch.saveAnnexes(toIsoDate(DROPPED), [{ id: 'stale' }], head.id, world.clock.now()),
+      await arch.saveAnnexes(toIsoDate(DROPPED), [{ id: 'stale' }], 0, head.id, world.clock.now()),
     ).toBe('not-found');
     expect(await annexesOf('2026-11-09')).toBeUndefined();
   });
@@ -133,9 +133,32 @@ describe('the Arch annexes of a porada against a drop (READ COMMITTED)', () => {
     const head = await world.seed.user({ role: 'headmaster' });
     const arch = createArchStore(world.pg!.db);
     expect(
-      await arch.saveAnnexes('2026-11-23', [{ id: 'ahead' }], head.id, world.clock.now()),
-    ).toBe('saved');
+      await arch.saveAnnexes('2026-11-23', [{ id: 'ahead' }], 0, head.id, world.clock.now()),
+    ).toBe(1);
     expect(await annexesOf('2026-11-23')).toEqual([{ id: 'ahead' }]);
+  });
+
+  it('saves against the version read and refuses a second tab still on the old one', async () => {
+    const head = await world.seed.user({ role: 'headmaster' });
+    const arch = createArchStore(world.pg!.db);
+    const save = (list: unknown[], version: number) =>
+      arch.saveAnnexes('2026-11-23', list, version, head.id, world.clock.now());
+    expect(await save([{ id: 'first' }], 0)).toBe(1);
+    expect(await save([{ id: 'laptop' }], 1)).toBe(2);
+    expect(await save([{ id: 'phone' }], 1)).toBe('conflict');
+    expect(await save([{ id: 'new tab' }], 0)).toBe('conflict');
+    expect(await annexesOf('2026-11-23')).toEqual([{ id: 'laptop' }]);
+  });
+
+  it('refuses a list read before a drop handed the annexes over and deleted the row', async () => {
+    const head = await world.seed.user({ role: 'headmaster' });
+    const arch = createArchStore(world.pg!.db);
+    await seedAnnexes(world, parseIsoDate(HEIR), [{ id: 'kept' }]);
+    await world.pg!.owner(`DELETE FROM arch_annexes WHERE monday = $1`, [HEIR]);
+    expect(await arch.saveAnnexes(HEIR, [{ id: 'stale' }], 1, head.id, world.clock.now())).toBe(
+      'conflict',
+    );
+    expect(await annexesOf(HEIR)).toBeUndefined();
   });
 
   it('holds a save back while a calendar change holds the deadline lock', async () => {
@@ -144,12 +167,12 @@ describe('the Arch annexes of a porada against a drop (READ COMMITTED)', () => {
     const saving: { started?: Promise<unknown> } = {};
     const early = await world.tx(world.as(head), async (tx) => {
       await tx.settings.lock('deadline', 'update');
-      saving.started = arch.saveAnnexes(HEIR, [{ id: 'late' }], head.id, world.clock.now());
+      saving.started = arch.saveAnnexes(HEIR, [{ id: 'late' }], 0, head.id, world.clock.now());
       await blockedOrSettled(() => saving.started);
       return Promise.race([saving.started, Promise.resolve('pending')]);
     });
     expect(early).toBe('pending');
-    expect(await saving.started).toBe('saved');
+    expect(await saving.started).toBe(1);
   });
 
   it('hands over the annexes a save committed while the hand-over waited, not the ones before it', async () => {

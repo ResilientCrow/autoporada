@@ -184,11 +184,13 @@ describe('GET /porada/[datum]/dokument/[format]', () => {
     });
   });
 
-  it('sends a download another site started to the archive, and answers HEAD 405, auditing neither', async () => {
+  it('sends a download another site or another host of the domain started to the archive, and answers HEAD 405, auditing neither', async () => {
     const get = setup(await generated());
-    const crossSite = await get('docx', MONDAY, { site: 'cross-site' });
-    expect(crossSite.status).toBe(303);
-    expect(crossSite.headers.get('location')).toBe(ARCHIVE);
+    for (const site of ['cross-site', 'same-site']) {
+      const elsewhere = await get('docx', MONDAY, { site });
+      expect(elsewhere.status, site).toBe(303);
+      expect(elsewhere.headers.get('location')).toBe(ARCHIVE);
+    }
     const head = await get('docx', MONDAY, { method: 'HEAD' });
     expect(head.status).toBe(405);
     expect(head.headers.get('allow')).toBe('GET');

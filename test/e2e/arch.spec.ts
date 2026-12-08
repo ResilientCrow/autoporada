@@ -48,6 +48,7 @@ interface ArchState {
     trail: readonly { who: string; what: string }[];
   }[];
   readonly issues: readonly { monday: string; status: string }[];
+  readonly vers: Readonly<Record<string, number>>;
 }
 
 const stateOf = (page: Page) =>
@@ -424,9 +425,20 @@ test.describe('the Arch UI', () => {
     const good = [
       { id: 'a1', title: 'Příloha', parts: [{ id: 'p1', kind: 'table', rows: [['a', 'b']] }] },
     ];
-    expect((await run(head, 'arch.annexes', { monday: open.monday, annexes: good })).status).toBe(
-      200,
-    );
+    const read = (await stateOf(head)).vers[`annexes:${open.monday}`] ?? 0;
+    const first = await run(head, 'arch.annexes', {
+      monday: open.monday,
+      annexes: good,
+      expectedVersion: read,
+    });
+    expect(first.status).toBe(200);
+    // A second tab still on the version read loses nothing: it is refused (ADR 0017's rule).
+    const stale = await run(head, 'arch.annexes', {
+      monday: open.monday,
+      annexes: [],
+      expectedVersion: read,
+    });
+    expect(stale.status).toBe(409);
     const bad = (part: unknown) => [{ id: 'a', title: 'X', parts: [part] }];
     for (const annexes of [
       [null],
@@ -434,19 +446,34 @@ test.describe('the Arch UI', () => {
       bad({ id: 'p', kind: 'image', src: 'data:image/png;base64,AAAA', w: 99999, h: 10, alt: '' }),
       bad({ id: 'p', kind: 'nothing' }),
     ]) {
-      const refused = await run(head, 'arch.annexes', { monday: open.monday, annexes });
+      const refused = await run(head, 'arch.annexes', {
+        monday: open.monday,
+        annexes,
+        expectedVersion: read + 1,
+      });
       expect(refused.status).toBe(400);
     }
-    expect((await run(head, 'arch.annexes', { monday: '2026-13-45', annexes: [] })).status).toBe(
-      400,
-    );
+    expect(
+      (await run(head, 'arch.annexes', { monday: '2026-13-45', annexes: [], expectedVersion: 0 }))
+        .status,
+    ).toBe(400);
     if (generated) {
-      const late = await run(head, 'arch.annexes', { monday: generated.monday, annexes: [] });
+      const late = await run(head, 'arch.annexes', {
+        monday: generated.monday,
+        annexes: [],
+        expectedVersion: 0,
+      });
       expect(late.status).toBe(409);
     }
-    expect((await run(head, 'arch.annexes', { monday: open.monday, annexes: [] })).status).toBe(
-      200,
-    );
+    expect(
+      (
+        await run(head, 'arch.annexes', {
+          monday: open.monday,
+          annexes: [],
+          expectedVersion: read + 1,
+        })
+      ).status,
+    ).toBe(200);
   });
 
   test('another origin cannot run anything', async ({ request }) => {

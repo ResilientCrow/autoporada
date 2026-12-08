@@ -117,7 +117,7 @@ function containerWith(opts: {
   points: ReturnType<typeof pointRow>[];
   futures: ReturnType<typeof futureRow>[];
   documents?: ReturnType<typeof documentRow>[];
-  annexes?: { monday: string; annexes: unknown }[];
+  annexes?: { monday: string; annexes: unknown; version?: number }[];
   users?: ReturnType<typeof userRow>[];
   functions?: Map<string, UserFunction[]>;
   now?: string;
@@ -138,7 +138,10 @@ function containerWith(opts: {
     issueItems: async () => [],
     registry: async () => ({ lists: [], entries: [] }),
     documents: vi.fn(async () => opts.documents ?? []),
-    annexes: vi.fn(async (_mondays: string[]) => opts.annexes ?? []),
+    // As the store does: only the Mondays asked for.
+    annexes: vi.fn(async (mondays: string[]) =>
+      (opts.annexes ?? []).filter((a) => mondays.includes(a.monday)),
+    ),
   };
   const c = { arch, app: { clock: { now: () => new Date(opts.now ?? '2026-10-20T08:00:00Z') } } };
   return { arch, c: c as unknown as WebContainer };
@@ -318,6 +321,22 @@ describe('archState: generated poradas are metadata only', () => {
     expect(asked).toContain(OPEN.monday);
     expect(asked).not.toContain(GENERATED.monday);
     expect(asked).not.toContain(later.monday);
+  });
+
+  it('keeps the annexes of a porada that has no row yet, with the version a save names', async () => {
+    // Only the generated porada has a row: the working Monday 19 October is virtual (ADR 0054),
+    // and `arch.annexes` saves its annexes; a reload must give them back, or the next save drops them.
+    const { c } = containerWith({
+      issues: [GENERATED],
+      points: [],
+      futures: [],
+      annexes: [{ monday: OPEN.monday, annexes: [{ id: 'annex-1' }], version: 3 }],
+    });
+
+    const state = await archState(c, reviewer, 'test');
+
+    expect(issuesOf(state).get(OPEN.monday)!.annexes).toEqual([{ id: 'annex-1' }]);
+    expect((state['vers'] as Record<string, number>)[`annexes:${OPEN.monday}`]).toBe(3);
   });
 
   it('reads nothing for a viewer who is not staff', async () => {

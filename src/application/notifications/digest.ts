@@ -47,11 +47,11 @@ export async function digestFacts(
 ): Promise<DigestFacts> {
   const since = digestSince(await tx.mailLedger.lastSent('reviewer.digest', user.id), tx.ctx.now);
   const query = { since, notBy: user.id };
-  const [points, items, requests] = await Promise.all([
-    tx.points.countSubmittedSince(query),
-    tx.futureItems.countSubmittedSince(query),
-    user.role === 'headmaster' ? tx.accessRequests.countPendingSince(since) : 0,
-  ]);
+  const points = await tx.points.countSubmittedSince(query);
+  const items = await tx.futureItems.countSubmittedSince(query);
+  const requests = await (user.role === 'headmaster'
+    ? tx.accessRequests.countPendingSince(since)
+    : 0);
   return { submitted: points + items, accessRequests: requests };
 }
 

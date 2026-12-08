@@ -1,5 +1,7 @@
-# claude
+# claude and local agent tools
 .claude/
+.remember/
+.serena/
 
 # dependencies
 node_modules/
@@ -22,6 +24,9 @@ blob-report/
 .env.*
 !.env.example
 secrets/
+# the server's own state and proxy override (install.sh, DEPLOYMENT.md "A proxy")
+deploy/state/
+deploy/compose.override.yaml
 *.key
 *.pem
 *.p12

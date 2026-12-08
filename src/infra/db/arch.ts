@@ -3,7 +3,20 @@
  * use cases (a porada's annexes, the type of a draft). Points and future items are read through the
  * repos' own scope SQL, so the policy decides what a viewer sees.
  */
-import { and, asc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  TransactionRollbackError,
+  type SQL,
+} from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 
 import type { TxContext } from '@/application/ports';
@@ -212,39 +225,53 @@ export function createArchStore(db: Database) {
      * writer (ADR 0032): a drop in flight (update mode) hands them over first. `not-found` for a
      * Monday up to the calendar's boundary with no row, a dropped porada (ADR 0054 item 7), so a
      * stale tab never leaves annexes behind for a later add; `not-open` once the porada is
-     * generated, as its document already holds its annexes.
+     * generated, as its document already holds its annexes. `conflict` when the stored list is
+     * not the version the client read (0: none yet), as every other write; else the new version.
      */
     async saveAnnexes(
       monday: string,
       annexes: unknown[],
+      expectedVersion: number,
       actorId: string,
       now: Date,
-    ): Promise<'saved' | 'not-open' | 'not-found'> {
-      return db.transaction(async (tx) => {
-        await lockSetting(tx, 'deadline', 'share');
-        const [issue] = await tx
-          .select({ id: issues.id, status: issues.status })
-          .from(issues)
-          .where(eq(issues.monday, monday))
-          .for('update');
-        if (issue && issue.status !== 'open') return 'not-open';
-        if (!issue && !(await pastBoundary(tx, parseIsoDate(monday), now))) return 'not-found';
-        await tx
-          .insert(archAnnexes)
-          .values({ monday, annexes })
-          .onConflictDoUpdate({
-            target: archAnnexes.monday,
-            set: { annexes, version: sql`${archAnnexes.version} + 1`, updatedAt: sql`now()` },
+    ): Promise<number | 'conflict' | 'not-open' | 'not-found'> {
+      return db
+        .transaction(async (tx) => {
+          await lockSetting(tx, 'deadline', 'share');
+          const [issue] = await tx
+            .select({ id: issues.id, status: issues.status })
+            .from(issues)
+            .where(eq(issues.monday, monday))
+            .for('update');
+          if (issue && issue.status !== 'open') return 'not-open';
+          if (!issue && !(await pastBoundary(tx, parseIsoDate(monday), now))) return 'not-found';
+          // The version check is in the upsert itself, so two first saves of a row-less Monday
+          // cannot both win: the second meets the first's row and its WHERE refuses it.
+          const [row] = await tx
+            .insert(archAnnexes)
+            .values({ monday, annexes })
+            .onConflictDoUpdate({
+              target: archAnnexes.monday,
+              set: { annexes, version: sql`${archAnnexes.version} + 1`, updatedAt: sql`now()` },
+              setWhere: eq(archAnnexes.version, expectedVersion),
+            })
+            .returning({ version: archAnnexes.version });
+          // No row: another version won. Version 1 for a client that read one: the row it read was
+          // deleted (a drop handed the annexes over) and this insert would bring a stale list back.
+          if (!row || (row.version === 1 && expectedVersion !== 0)) return tx.rollback();
+          await tx.insert(auditEvents).values({
+            actorId,
+            action: 'issue.annexes',
+            targetType: 'issue',
+            ...(issue && { targetId: issue.id }),
+            data: { monday },
           });
-        await tx.insert(auditEvents).values({
-          actorId,
-          action: 'issue.annexes',
-          targetType: 'issue',
-          ...(issue && { targetId: issue.id }),
-          data: { monday },
+          return row.version;
+        })
+        .catch((e: unknown) => {
+          if (e instanceof TransactionRollbackError) return 'conflict' as const;
+          throw e;
         });
-        return 'saved';
-      });
     },
 
     /** The author's own finance or pokyn draft or returned point, moved to the other kind; the new version, or null on a stale version. */
@@ -255,20 +282,31 @@ export function createArchStore(db: Database) {
       kind: 'finance' | 'pokyn';
     }): Promise<number | null> {
       const { id, authorId, expectedVersion, kind } = input;
-      const [row] = await db
-        .update(points)
-        .set({ kind, version: sql`${points.version} + 1`, updatedAt: sql`now()` })
-        .where(
-          and(
-            eq(points.id, id),
-            eq(points.authorId, authorId),
-            eq(points.version, expectedVersion),
-            inArray(points.state, ['draft', 'returned']),
-            inArray(points.kind, ['finance', 'pokyn']),
-          ),
-        )
-        .returning({ version: points.version });
-      return row ? row.version : null;
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(points)
+          .set({ kind, version: sql`${points.version} + 1`, updatedAt: sql`now()` })
+          .where(
+            and(
+              eq(points.id, id),
+              eq(points.authorId, authorId),
+              eq(points.version, expectedVersion),
+              inArray(points.state, ['draft', 'returned']),
+              inArray(points.kind, ['finance', 'pokyn']),
+            ),
+          )
+          .returning({ version: points.version });
+        if (!row) return null;
+        // Audited as every other change of a point; the kind only, never the text.
+        await tx.insert(auditEvents).values({
+          actorId: authorId,
+          action: 'point.retyped',
+          targetType: 'point',
+          targetId: id,
+          data: { kind },
+        });
+        return row.version;
+      });
     },
   };
 }

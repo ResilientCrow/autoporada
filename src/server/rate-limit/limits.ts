@@ -2,7 +2,8 @@
 export interface Limit {
   readonly max: number;
   readonly windowMs: number;
-  readonly key: 'user' | 'ip';
+  /** `request`: a key the route takes from the request (its `limitKey`), else the client address. */
+  readonly key: 'user' | 'ip' | 'request';
 }
 
 const MINUTE = 60_000;
@@ -12,6 +13,13 @@ const HOUR = 60 * MINUTE;
 export const LIMITS = {
   /** Loose: the whole school signs in from one NAT address. Tune at the M4 smoke test. */
   auth: { max: 600, windowMs: MINUTE, key: 'ip' },
+  /**
+   * The return from Entra, counted per sign-in cookie (ADR 0081): a flood of sign-in starts from
+   * the school's address cannot stop a sign-in already under way. Each cookie finishes once.
+   */
+  authCallback: { max: 10, windowMs: MINUTE, key: 'request' },
+  /** A step-up, counted per signed-in person (ADR 0081), not per the school's address. */
+  authStepUp: { max: 20, windowMs: MINUTE, key: 'user' },
   /** A class of fifteen needs about 45 searches a minute. */
   directory: { max: 120, windowMs: MINUTE, key: 'user' },
   /**

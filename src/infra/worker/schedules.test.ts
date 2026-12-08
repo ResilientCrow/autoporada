@@ -9,10 +9,20 @@ const boss = new PgBoss({ connectionString: 'postgres://unused@127.0.0.1:9/unuse
 const FROM = new Date('2026-09-30T22:00:00Z'); // 1 October 2026, 00:00 in Prague
 const TO = new Date('2027-04-30T22:00:00Z'); // 1 May 2027, 00:00 in Prague
 
+/**
+ * Paged: pg-boss gives each preview a one-second budget, which 1000 occurrences overran on a
+ * loaded machine. Each page starts a second after the last run it got.
+ */
 function runs(cron: string): Date[] {
-  return boss
-    .previewSchedule(cron, { tz: 'Europe/Prague', from: FROM, count: 1000 })
-    .filter((run) => run < TO);
+  const all: Date[] = [];
+  let from = FROM;
+  while (from < TO) {
+    const page = boss.previewSchedule(cron, { tz: 'Europe/Prague', from, count: 50 });
+    if (page.length === 0) break;
+    all.push(...page);
+    from = new Date(page.at(-1)!.getTime() + 1000);
+  }
+  return all.filter((run) => run < TO);
 }
 
 const pragueDate = (run: Date) => run.toLocaleDateString('sv-SE', { timeZone: 'Europe/Prague' });
